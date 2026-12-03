@@ -70,3 +70,4 @@ pandoc "$TMP/blog-docx.md" \
 printf "  wrote BLOG.docx (%s)\n" "$(du -h BLOG.docx | cut -f1)"
 
 python3 tools/normalise-docx-media.py BLOG.docx
+/tmp/vidvenv/bin/python tools/fit-docx-figures.py BLOG.docx
