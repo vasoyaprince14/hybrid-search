@@ -17,3 +17,7 @@ video/_silent.mp4
 # See video/README.md
 *.onnx
 *.onnx.json
+
+# Python bytecode
+__pycache__/
+*.pyc
