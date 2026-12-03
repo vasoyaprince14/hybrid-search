@@ -16,7 +16,7 @@ A search engine can be flawlessly fast and still useless. If a user types *"some
 
 ![Speed and relevance are different problems](assets/figures/speed-vs-relevance.png)
 
-> 📺 **Prefer to watch?** There is a two-and-a-half minute walkthrough of this whole experiment: `video/hybrid-search-demo.mp4`.
+> 📺 **Prefer to watch?** There is a six-minute narrated walkthrough of this whole experiment: **[YOUTUBE_LINK]**. A silent two-and-a-half minute cut with burned-in captions is in the repo at `video/hybrid-search-demo.mp4` if you'd rather embed it inline.
 
 Relevance is rarely treated as a budget line, which is why it quietly becomes one. A search that returns nothing sends the user to a competitor or to a support ticket. A product-discovery page that buries the right item costs a sale nobody logs as lost. And in a RAG system, retrieval quality sets the ceiling on answer quality — a model asked to summarise the wrong three documents will do it fluently and confidently, and no amount of prompt work recovers from it. The retriever is the part of a RAG stack most teams tune last and should tune first.
 
@@ -723,6 +723,10 @@ What survived scrutiny:
 Build the retrieval, build the fusion, and build the evaluation set in the same week. Without the third one, you are not engineering relevance — you are guessing with extra infrastructure.
 
 ---
+
+### Watch it instead
+
+A narrated six-minute walkthrough of the same experiment — the failure cases, the RRF trap, the results and the significance testing: **[YOUTUBE_LINK]**
 
 ### Reproducing this
 
