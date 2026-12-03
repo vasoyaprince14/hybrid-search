@@ -202,7 +202,7 @@ def bm25_explainer():
             "so keyword stuffing cannot win.",
          "term frequency"),
         (2, "Inverse document frequency — rare words count for more. "
-            "Doubleshot appears in one product. Laptop appears in twelve.",
+            "Laptop appears in 22 of the 72 documents. GaN appears in exactly one.",
          "inverse document frequency"),
         (3, "And length normalisation, so a match in a short title outweighs one "
             "buried in a long paragraph.",
@@ -219,7 +219,7 @@ def bm25_explainer():
             (Node(130, 260, 500, 210, "Term frequency",
                   "how often the word appears\nsaturating, not linear", AMBER), 1),
             (Node(710, 260, 500, 210, "Inverse doc. frequency",
-                  "rare words count for more\n“doubleshot” ≫ “laptop”", AMBER), 2),
+                  "rare words count for more\n“GaN” in 1 doc · “laptop” in 22", AMBER), 2),
             (Node(1290, 260, 500, 210, "Length normalisation",
                   "a short title beats\na long description", AMBER), 3),
         ]
@@ -641,15 +641,15 @@ def significance():
         ("Vector vs BM25", "+0.2113", "<0.0001", "better", GREEN),
         ("Weighted hybrid vs BM25", "+0.2189", "<0.0001", "better", GREEN),
         ("Weighted hybrid vs equal RRF", "+0.0994", "<0.0001", "better", GREEN),
-        ("Weighted hybrid vs vector", "+0.0076", "  0.1295", "not separable", AMBER),
-        ("Rerank vs no rerank", "−0.0989", "<0.0001", "WORSE", RED),
+        ("Weighted hybrid vs vector", "+0.0076", "  0.1252", "not separable", AMBER),
+        ("Rerank vs no rerank", "−0.0989", " 0.0001", "WORSE", RED),
     ]
     out = []
     for hl, vo in (
         (-1, "And here is the part most benchmark posts skip: testing whether the "
              "differences are real."),
         (3, "Weighted hybrid versus pure vector. A gap of zero point zero zero seven six. "
-            "Eight wins, seven losses, thirty ties. p equals zero point one three."),
+            "Eight wins, seven losses, thirty ties. p equals zero point one two five."),
         (3, "On forty-five queries, that is not separable. So I am not going to call it a win."),
     ):
         img, d = canvas()
@@ -736,7 +736,7 @@ def rerank():
     ):
         img, d = canvas()
         heading(d, "Cross-encoder reranking", None, y=130)
-        d.text((100, 184), "−0.0989 NDCG   ·   p < 0.0001   ·   ~10× latency",
+        d.text((100, 184), "−0.0989 NDCG   ·   p = 0.0001   ·   ~10× latency",
                font=F_SUB, fill=RED)
         cx, cy = window(d, "per-query impact", y=290, h=330)
         for j, (delta, qtext) in enumerate(rows):

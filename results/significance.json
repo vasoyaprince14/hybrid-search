@@ -1,0 +1,77 @@
+{
+  "metric": "ndcg@10",
+  "resamples": 20000,
+  "seed": 20260101,
+  "rows": [
+    {
+      "a": "vector",
+      "b": "bm25",
+      "meanDelta": 0.2113,
+      "wins": 28,
+      "losses": 7,
+      "ties": 10,
+      "p": 0,
+      "verdict": "better"
+    },
+    {
+      "a": "hybrid-rrf",
+      "b": "bm25",
+      "meanDelta": 0.1195,
+      "wins": 29,
+      "losses": 5,
+      "ties": 11,
+      "p": 0,
+      "verdict": "better"
+    },
+    {
+      "a": "hybrid-linear",
+      "b": "bm25",
+      "meanDelta": 0.2189,
+      "wins": 28,
+      "losses": 5,
+      "ties": 12,
+      "p": 0,
+      "verdict": "better"
+    },
+    {
+      "a": "hybrid-linear",
+      "b": "vector",
+      "meanDelta": 0.0076,
+      "wins": 8,
+      "losses": 7,
+      "ties": 30,
+      "p": 0.1252,
+      "verdict": "not separable"
+    },
+    {
+      "a": "hybrid-routed",
+      "b": "vector",
+      "meanDelta": -0.0157,
+      "wins": 9,
+      "losses": 15,
+      "ties": 21,
+      "p": 0.0048,
+      "verdict": "WORSE"
+    },
+    {
+      "a": "hybrid-linear",
+      "b": "hybrid-rrf",
+      "meanDelta": 0.0994,
+      "wins": 23,
+      "losses": 5,
+      "ties": 17,
+      "p": 0,
+      "verdict": "better"
+    },
+    {
+      "a": "hybrid-routed-reranked",
+      "b": "hybrid-routed",
+      "meanDelta": -0.0989,
+      "wins": 9,
+      "losses": 25,
+      "ties": 11,
+      "p": 0.00005,
+      "verdict": "WORSE"
+    }
+  ]
+}

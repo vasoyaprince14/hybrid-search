@@ -28,7 +28,7 @@ So I built it. A product-discovery search system on Elasticsearch 9.1 with a Nes
 - **Equal-weight Reciprocal Rank Fusion made things worse than vector search alone** (0.799 vs 0.891). Fusing a strong retriever with a weak one at equal weight drags the strong one down. This is the single most consequential finding here, and it is the default configuration most tutorials hand you.
 - Weighted fusion with query-adaptive weights recovered the loss and scored highest overall (**0.899**) — but a paired bootstrap says that is **not statistically separable** from pure vector search (p = 0.13). I am not going to claim a win I cannot defend.
 - The honest case for hybrid is not a better average. It is **the absence of a catastrophic failure mode**: weighted hybrid was the only system that scored ≥ 0.948 on every query type *and* a perfect 1.000 on exact part-number lookups, where pure vector dropped to 0.956.
-- Adding an off-the-shelf cross-encoder reranker made relevance **significantly worse** (−0.099 NDCG, 25 queries degraded vs 9 improved, p < 0.0001) and cost roughly 10× the latency.
+- Adding an off-the-shelf cross-encoder reranker made relevance **significantly worse** (−0.099 NDCG, 25 queries degraded vs 9 improved, p = 0.0001) and cost roughly 10× the latency.
 - On a **basic** Elasticsearch licence, both the `rrf` and `linear` retrievers return HTTP 403. If you are not on an Enterprise tier or trial, you implement fusion in your application — so this article shows how.
 
 Everything below is reproducible. Code, corpus, judgements and raw results are in the companion repository.
@@ -103,7 +103,7 @@ Three ideas, and each one has a visible consequence:
 
 **Term frequency, with diminishing returns.** `f(qᵢ, D)` is how often the term appears. The `k₁` saturation (default 1.2) means the tenth occurrence adds far less than the second. Without it, keyword stuffing would win every query.
 
-**Inverse document frequency.** Rare terms carry more weight. In our catalogue, "laptop" appears in twelve documents and "doubleshot" in one. A match on "doubleshot" is therefore enormously more informative, and BM25 encodes that automatically from the corpus statistics — no configuration required. This is why BM25 remains unbeaten on identifiers.
+**Inverse document frequency.** Rare terms carry more weight. In this catalogue, "laptop" appears in 22 of the 72 documents; "GaN" appears in exactly one. A match on "GaN" is therefore enormously more informative, and BM25 derives that automatically from the corpus statistics — no configuration required. This is why BM25 remains unbeaten on identifiers.
 
 **Length normalisation.** `b` (default 0.75) discounts matches in long documents, on the reasoning that a term in a 40-word title is more central than the same term in a 400-word description.
 
@@ -541,7 +541,7 @@ That is how we found the laptop in the headphones results: not by intuition, but
 
 ## 18. Methodology
 
-**Corpus.** 72 product documents across nine categories, written as realistic product copy — not engineered to make any retriever look good.
+**Corpus.** 72 product documents across ten categories, written as realistic product copy — not engineered to make any retriever look good.
 
 **Queries.** 45 queries with graded relevance judgements on a 0–3 scale, spanning seven types: exact-identifier (8), semantic (16), typo (6), jargon-spec (6), ambiguous (5), filtered (1), mixed (3).
 
@@ -580,15 +580,15 @@ And the breakdown that actually explains the system — NDCG@10 by query type:
 
 ### Significance — because 0.008 is not a result
 
-A paired bootstrap over per-query NDCG deltas, 20,000 resamples:
+A paired bootstrap over per-query NDCG deltas, 20,000 resamples. The generator is seeded, so these numbers are reproducible rather than redrawn on every run:
 
 | Comparison | Δ mean | Win / Loss / Tie | p | Verdict |
 |---|---|---|---|---|
 | Vector vs BM25 | +0.2113 | 28 / 7 / 10 | <0.0001 | **better** |
 | Weighted hybrid vs BM25 | +0.2189 | 28 / 5 / 12 | <0.0001 | **better** |
 | Weighted hybrid vs equal-weight RRF | +0.0994 | 23 / 5 / 17 | <0.0001 | **better** |
-| Weighted hybrid vs Vector | +0.0076 | 8 / 7 / 30 | 0.1295 | **not separable** |
-| Rerank vs no rerank | −0.0989 | 9 / 25 / 11 | <0.0001 | **WORSE** |
+| Weighted hybrid vs Vector | +0.0076 | 8 / 7 / 30 | 0.1252 | **not separable** |
+| Rerank vs no rerank | −0.0989 | 9 / 25 / 11 | 0.0001 | **WORSE** |
 
 ![Paired bootstrap results](assets/figures/significance.png)
 
@@ -616,7 +616,7 @@ Overall NDCG climbs all the way to pure vector. But the exact-identifier row pea
 
 The default of 60 was the *worst* setting tested here. The reason is the same as finding #1: when one retriever is much weaker, a low k limits how far it can pull its own mistakes up.
 
-**5. The cross-encoder reranker actively hurt.** −0.099 NDCG, 25 queries degraded against 9 improved, p < 0.0001, at roughly 10× the latency. It was not a close call. The failures are instructive:
+**5. The cross-encoder reranker actively hurt.** −0.099 NDCG, 25 queries degraded against 9 improved, p = 0.0001, at roughly 10× the latency. It was not a close call. The failures are instructive:
 
 | Δ NDCG | Query |
 |---|---|
@@ -643,7 +643,7 @@ The default of 60 was the *worst* setting tested here. The reason is the same as
 - Generating document embeddings synchronously on the write path.
 - Forgetting to version embeddings, then being unable to tell a half-migrated index from a broken one.
 - Applying permissions after retrieval instead of inside both retrievers.
-- Adding a reranker before measuring whether it helps. Measured here at −0.0989 NDCG and roughly 10× latency.
+- Adding a reranker before measuring whether it helps. Measured here at −0.0989 NDCG (p = 0.0001) and roughly 10× latency.
 - Treating RRF as a substitute for evaluation. It is a fusion rule. It has no opinion about whether your search is good.
 
 ## 22. When should you actually use hybrid search?

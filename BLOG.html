@@ -17,7 +17,7 @@
 <li><b>Equal-weight Reciprocal Rank Fusion made things worse than vector search alone</b> (0.799 vs 0.891). Fusing a strong retriever with a weak one at equal weight drags the strong one down. This is the single most consequential finding here, and it is the default configuration most tutorials hand you.</li>
 <li>Weighted fusion with query-adaptive weights recovered the loss and scored highest overall (<b>0.899</b>) — but a paired bootstrap says that is <b>not statistically separable</b> from pure vector search (p = 0.13). I am not going to claim a win I cannot defend.</li>
 <li>The honest case for hybrid is not a better average. It is <b>the absence of a catastrophic failure mode</b>: weighted hybrid was the only system that scored ≥ 0.948 on every query type <i>and</i> a perfect 1.000 on exact part-number lookups, where pure vector dropped to 0.956.</li>
-<li>Adding an off-the-shelf cross-encoder reranker made relevance <b>significantly worse</b> (−0.099 NDCG, 25 queries degraded vs 9 improved, p &lt; 0.0001) and cost roughly 10× the latency.</li>
+<li>Adding an off-the-shelf cross-encoder reranker made relevance <b>significantly worse</b> (−0.099 NDCG, 25 queries degraded vs 9 improved, p = 0.0001) and cost roughly 10× the latency.</li>
 <li>On a <b>basic</b> Elasticsearch licence, both the <code>rrf</code> and <code>linear</code> retrievers return HTTP 403. If you are not on an Enterprise tier or trial, you implement fusion in your application — so this article shows how.</li>
 </ul>
 <p>Everything below is reproducible. Code, corpus, judgements and raw results are in the companion repository.</p>
@@ -64,7 +64,7 @@ score(D, Q) =  Σ   IDF(qᵢ) · ───────────────�
   avgdl     mean document length in corpus</pre>
 <p>Three ideas, and each one has a visible consequence:</p>
 <p><b>Term frequency, with diminishing returns.</b> <code>f(qᵢ, D)</code> is how often the term appears. The <code>k₁</code> saturation (default 1.2) means the tenth occurrence adds far less than the second. Without it, keyword stuffing would win every query.</p>
-<p><b>Inverse document frequency.</b> Rare terms carry more weight. In our catalogue, &quot;laptop&quot; appears in twelve documents and &quot;doubleshot&quot; in one. A match on &quot;doubleshot&quot; is therefore enormously more informative, and BM25 encodes that automatically from the corpus statistics — no configuration required. This is why BM25 remains unbeaten on identifiers.</p>
+<p><b>Inverse document frequency.</b> Rare terms carry more weight. In this catalogue, &quot;laptop&quot; appears in 22 of the 72 documents; &quot;GaN&quot; appears in exactly one. A match on &quot;GaN&quot; is therefore enormously more informative, and BM25 derives that automatically from the corpus statistics — no configuration required. This is why BM25 remains unbeaten on identifiers.</p>
 <p><b>Length normalisation.</b> <code>b</code> (default 0.75) discounts matches in long documents, on the reasoning that a term in a 40-word title is more central than the same term in a 400-word description.</p>
 <p>What BM25 has no access to: that &quot;containers&quot; implies Docker, that &quot;echoey&quot; describes a reverberant room, or that a user asking about neck pain wants a monitor arm.</p>
 <p><b>[ FIGURE: assets/figures/bm25-explained.gif ]</b><br><i>What BM25 counts, and the one thing it cannot see</i></p>
@@ -346,7 +346,7 @@ if (existing.get(doc.id) !== hash) { /* re-embed */ }</pre>
 <hr>
 <h1>Part 5 — Proving it actually works</h1>
 <h2>18. Methodology</h2>
-<p><b>Corpus.</b> 72 product documents across nine categories, written as realistic product copy — not engineered to make any retriever look good.</p>
+<p><b>Corpus.</b> 72 product documents across ten categories, written as realistic product copy — not engineered to make any retriever look good.</p>
 <p><b>Queries.</b> 45 queries with graded relevance judgements on a 0–3 scale, spanning seven types: exact-identifier (8), semantic (16), typo (6), jargon-spec (6), ambiguous (5), filtered (1), mixed (3).</p>
 <p><b>Metrics.</b> Binary relevance (grade ≥ 2) for Precision, Recall and MRR — a deliberately strict threshold, since an engine that fills page one with tangentially related items is not doing its job. NDCG@10 uses the full graded scale with exponential gain <code>2^g − 1</code>, and is the only metric here sensitive to <i>ordering among</i> relevant results.</p>
 <p><b>Environment.</b> Elasticsearch 9.1.0 (single node, local), <code>Xenova/all-MiniLM-L6-v2</code> (384-dim) for embeddings, <code>Xenova/ms-marco-MiniLM-L-6-v2</code> as cross-encoder reranker, retrieval depth 50, rerank depth 25, rank constant 60.</p>
@@ -375,14 +375,14 @@ if (existing.get(doc.id) !== hash) { /* re-embed */ }</pre>
 </table><p></p>
 <p><b>[ FIGURE: assets/figures/by-query-type.gif ]</b><br><i>NDCG@10 by query type</i></p>
 <h3>Significance — because 0.008 is not a result</h3>
-<p>A paired bootstrap over per-query NDCG deltas, 20,000 resamples:</p>
+<p>A paired bootstrap over per-query NDCG deltas, 20,000 resamples. The generator is seeded, so these numbers are reproducible rather than redrawn on every run:</p>
 <table border='1' cellpadding='5' cellspacing='0'>
 <tr><td><b>Comparison</b></td><td><b>Δ mean</b></td><td><b>Win / Loss / Tie</b></td><td><b>p</b></td><td><b>Verdict</b></td></tr>
 <tr><td>Vector vs BM25</td><td>+0.2113</td><td>28 / 7 / 10</td><td>&lt;0.0001</td><td><b>better</b></td></tr>
 <tr><td>Weighted hybrid vs BM25</td><td>+0.2189</td><td>28 / 5 / 12</td><td>&lt;0.0001</td><td><b>better</b></td></tr>
 <tr><td>Weighted hybrid vs equal-weight RRF</td><td>+0.0994</td><td>23 / 5 / 17</td><td>&lt;0.0001</td><td><b>better</b></td></tr>
-<tr><td>Weighted hybrid vs Vector</td><td>+0.0076</td><td>8 / 7 / 30</td><td>0.1295</td><td><b>not separable</b></td></tr>
-<tr><td>Rerank vs no rerank</td><td>−0.0989</td><td>9 / 25 / 11</td><td>&lt;0.0001</td><td><b>WORSE</b></td></tr>
+<tr><td>Weighted hybrid vs Vector</td><td>+0.0076</td><td>8 / 7 / 30</td><td>0.1252</td><td><b>not separable</b></td></tr>
+<tr><td>Rerank vs no rerank</td><td>−0.0989</td><td>9 / 25 / 11</td><td>0.0001</td><td><b>WORSE</b></td></tr>
 </table><p></p>
 <p><b>[ FIGURE: assets/figures/significance.png ]</b><br><i>Paired bootstrap results</i></p>
 <h2>20. What the data says</h2>
@@ -402,7 +402,7 @@ if (existing.get(doc.id) !== hash) { /* re-embed */ }</pre>
 <tr><td>NDCG@10</td><td><b>0.831</b></td><td>0.822</td><td>0.812</td><td>0.799</td><td>0.799</td><td>0.800</td><td>0.796</td></tr>
 </table><p></p>
 <p>The default of 60 was the <i>worst</i> setting tested here. The reason is the same as finding #1: when one retriever is much weaker, a low k limits how far it can pull its own mistakes up.</p>
-<p><b>5. The cross-encoder reranker actively hurt.</b> −0.099 NDCG, 25 queries degraded against 9 improved, p &lt; 0.0001, at roughly 10× the latency. It was not a close call. The failures are instructive:</p>
+<p><b>5. The cross-encoder reranker actively hurt.</b> −0.099 NDCG, 25 queries degraded against 9 improved, p = 0.0001, at roughly 10× the latency. It was not a close call. The failures are instructive:</p>
 <table border='1' cellpadding='5' cellspacing='0'>
 <tr><td><b>Δ NDCG</b></td><td><b>Query</b></td></tr>
 <tr><td>−0.818</td><td>&quot;laptop that lasts a full day unplugged&quot;</td></tr>
@@ -425,7 +425,7 @@ if (existing.get(doc.id) !== hash) { /* re-embed */ }</pre>
 <li>Generating document embeddings synchronously on the write path.</li>
 <li>Forgetting to version embeddings, then being unable to tell a half-migrated index from a broken one.</li>
 <li>Applying permissions after retrieval instead of inside both retrievers.</li>
-<li>Adding a reranker before measuring whether it helps. Measured here at −0.0989 NDCG and roughly 10× latency.</li>
+<li>Adding a reranker before measuring whether it helps. Measured here at −0.0989 NDCG (p = 0.0001) and roughly 10× latency.</li>
 <li>Treating RRF as a substitute for evaluation. It is a fusion rule. It has no opinion about whether your search is good.</li>
 </ul>
 <h2>22. When should you actually use hybrid search?</h2>
@@ -468,7 +468,7 @@ if (existing.get(doc.id) !== hash) { /* re-embed */ }</pre>
 <p>Build the retrieval, build the fusion, and build the evaluation set in the same week. Without the third one, you are not engineering relevance — you are guessing with extra infrastructure.</p>
 <hr>
 <h3>Reproducing this</h3>
-<pre>git clone &lt;repo&gt; &amp;&amp; cd hybrid-search
+<pre>git clone https://github.com/vasoyaprince14/hybrid-search.git &amp;&amp; cd hybrid-search
 npm install
 npm run es:up        # Elasticsearch 9.1 via docker compose
 npm run seed         # create index, embed and load 72 documents

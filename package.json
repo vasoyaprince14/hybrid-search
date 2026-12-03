@@ -10,7 +10,11 @@
     "es:down": "docker compose down",
     "seed": "tsx scripts/seed-data.ts",
     "evaluate": "tsx scripts/evaluate-search.ts",
-    "compare": "tsx scripts/compare-query.ts"
+    "compare": "tsx scripts/compare-query.ts",
+    "verify": "python3 tools/verify-claims.py",
+    "sweep": "tsx scripts/sweep-fusion.ts",
+    "significance": "tsx scripts/significance.ts",
+    "export:vectors": "tsx scripts/export-vectors.ts"
   },
   "dependencies": {
     "@elastic/elasticsearch": "^9.1.0",

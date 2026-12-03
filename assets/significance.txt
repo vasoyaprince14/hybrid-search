@@ -1,14 +1,16 @@
-Paired bootstrap on ndcg@10, 45 queries, 20000 resamples
+Paired bootstrap on ndcg@10, 45 queries, 20000 resamples, seed 20260101
 
 comparison                                Δ mean    win   loss  tie   p        verdict
 -----------------------------------------------------------------------------------------------
 vector vs bm25                            +0.2113   28    7     10    0.0000   better
 hybrid-rrf vs bm25                        +0.1195   29    5     11    0.0000   better
 hybrid-linear vs bm25                     +0.2189   28    5     12    0.0000   better
-hybrid-linear vs vector                   +0.0076   8     7     30    0.1295   not separable
-hybrid-routed vs vector                   -0.0157  9     15    21    0.0050   WORSE
+hybrid-linear vs vector                   +0.0076   8     7     30    0.1252   not separable
+hybrid-routed vs vector                   -0.0157  9     15    21    0.0048   WORSE
 hybrid-linear vs hybrid-rrf               +0.0994   23    5     17    0.0000   better
-hybrid-routed-reranked vs hybrid-routed   -0.0989  9     25    11    0.0000   WORSE
+hybrid-routed-reranked vs hybrid-routed   -0.0989  9     25    11    0.0001   WORSE
 
 "not separable" means the evaluation set cannot tell these two systems apart.
 It does not mean they are equivalent — it means you need more queries to find out.
+
+Wrote results/significance.json

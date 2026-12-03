@@ -26,8 +26,8 @@ Companion code for **[Beyond Keyword Search](BLOG.md)**. Every number in the art
 
 Three more findings that survived significance testing:
 
-- **The weighted hybrid's edge over pure vector is _not_ statistically separable** (+0.0076, p = 0.13, 8 wins / 7 losses / 30 ties). The article says so rather than claiming a win. The real case for hybrid is the per-query-type table — it is the only system with no collapsing row.
-- **A cross-encoder reranker made relevance significantly worse** (−0.0989, 25 queries degraded vs 9 improved, p < 0.0001) at roughly 10× the latency. An out-of-domain model is not a generic quality multiplier.
+- **The weighted hybrid's edge over pure vector is _not_ statistically separable** (+0.0076, p = 0.1252, 8 wins / 7 losses / 30 ties). The article says so rather than claiming a win. The real case for hybrid is the per-query-type table — it is the only system with no collapsing row.
+- **A cross-encoder reranker made relevance significantly worse** (−0.0989, 25 queries degraded vs 9 improved, p = 0.0001) at roughly 10× the latency. An out-of-domain model is not a generic quality multiplier.
 - **The native `rrf` and `linear` retrievers return HTTP 403 on a basic Elasticsearch licence.** So fusion is implemented in the application layer here — verified at **100% top-10 agreement** with Elasticsearch's own implementation under a trial licence.
 
 ![NDCG@10 by query type](assets/figures/by-query-type.gif)
@@ -136,7 +136,7 @@ scripts/
 └── metrics.ts            P@K, R@K, MRR, NDCG@K
 
 datasets/
-├── documents.json        72 products across 9 categories
+├── documents.json        72 products across 10 categories
 └── queries.json          45 queries with graded (0–3) judgements
 
 assets/figures/           20 diagrams (8 animated GIFs + 12 PNGs)
@@ -153,6 +153,45 @@ video/                    rendered demo videos + the renderer that makes them
 - **[VIDEO-SCRIPT.md](VIDEO-SCRIPT.md)** — the voiceover script, if you want a human recording over the silent cut.
 
 Figures and video come from the same scene code (`video/scenes.py`), so they cannot drift apart from each other — or from the experiment. The embedding-space figure is a PCA of the **real** stored vectors, exported by `scripts/export-vectors.ts`.
+
+---
+
+## Verification
+
+Nothing in the article is typed in by hand. `npm run verify` re-derives every
+quantitative claim in [BLOG.md](BLOG.md) from the raw artifacts and fails on any
+mismatch:
+
+```bash
+npm run verify     # 139 checks
+```
+
+It does four things:
+
+1. **Recomputes** NDCG@10 and MRR for every system from the stored per-query
+   rankings, and compares them to the summary table — so the headline numbers
+   cannot drift from the rankings that produced them.
+2. **Parses the article's own tables** and checks each cell against
+   `results/evaluation.json`, `results/sweep.json` and
+   `results/significance.json`.
+3. **Checks prose claims** that contain numbers — corpus size, category count,
+   per-type query counts, term document frequencies, candidate counts.
+4. **Checks the significance table**, including win/loss/tie counts and verdicts.
+
+The bootstrap in `scripts/significance.ts` is **seeded** (`SEED=20260101`), so the
+p-values are reproducible rather than redrawn on every run. Change the seed to
+confirm a verdict is not an artefact of one draw.
+
+A clean clone reproduces every relevance metric exactly:
+
+```bash
+git clone https://github.com/vasoyaprince14/hybrid-search.git
+cd hybrid-search && npm install
+npm run seed && npm run evaluate
+```
+
+Latency figures will differ — they are wall-clock on whatever machine you run
+them on. Relevance metrics are deterministic.
 
 ---
 
