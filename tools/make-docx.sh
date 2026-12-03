@@ -68,3 +68,5 @@ pandoc "$TMP/blog-docx.md" \
   -o BLOG.docx
 
 printf "  wrote BLOG.docx (%s)\n" "$(du -h BLOG.docx | cut -f1)"
+
+python3 tools/normalise-docx-media.py BLOG.docx
