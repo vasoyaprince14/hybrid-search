@@ -147,7 +147,9 @@ video/                    rendered demo videos + the renderer that makes them
 
 ## The article and the video
 
-- **[BLOG.md](BLOG.md)** — the full write-up (~6,600 words). [`BLOG.html`](BLOG.html) is an export for Google Docs (File → Import).
+- **[BLOG.md](BLOG.md)** — the full write-up (~6,600 words).
+- **`BLOG.docx`** — for Google Docs, with all 14 figures already embedded. Upload it to Drive, then right-click → **Open with → Google Docs**. (Docs has no File → Import; that is a Sheets feature. A .docx is the route that works.) Rebuild with `bash tools/make-docx.sh`.
+- **`BLOG.html`** — plain HTML export, if you want it for a CMS rather than Docs.
 - **`video/hybrid-search-demo.mp4`** — 2:31, silent with burned-in captions. Built for autoplay-muted blog embed.
 - **`video/hybrid-search-demo-narrated.mp4`** — ~6 min, narrated with Piper neural TTS.
 - **[VIDEO-SCRIPT.md](VIDEO-SCRIPT.md)** — the voiceover script, if you want a human recording over the silent cut.
