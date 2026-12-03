@@ -83,6 +83,8 @@ def main():
     bm = scenes.bm25_fail()
     write_gif("bm25-failure.gif", [f for f, _, _ in bm[:9]] + [bm[-2][0], bm[-1][0]],
               [0.18] * 9 + [1.6, 2.4], loop_pause=2.8)
+    # static counterpart — Google Docs and print cannot animate a GIF
+    write_png("bm25-failure.png", bm[-1][0])
     write_png("bm25-vs-vector.png", scenes.side_by_side()[0][0])
     write_png("identifier-query.png", scenes.identifier()[1][0])
 
@@ -119,6 +121,42 @@ def main():
     if os.path.isdir(TMP):
         subprocess.run(["rm", "-rf", TMP], check=True)
     print(f"\nwrote {OUT}")
+
+    export_docs_set()
+
+
+# Static, numbered copies for Google Docs / print, in the order the article
+# uses them. Docs cannot animate a GIF, so every animated figure is replaced by
+# its final frame — the state the animation builds up to.
+DOCS_ORDER = [
+    ("01", "speed-vs-relevance.png"),
+    ("02", "bm25-failure.png"),
+    ("03", "bm25-vs-vector.png"),
+    ("04", "identifier-query.png"),
+    ("05", "bm25-blind-spot.png"),
+    ("06", "embedding-space.png"),
+    ("07", "pipeline.png"),
+    ("08", "pipeline.png"),
+    ("09", "rrf-worked-example.png"),
+    ("10", "results.png"),
+    ("11", "by-query-type.png"),
+    ("12", "significance.png"),
+    ("13", "reranking.png"),
+    ("14", "decision-guide.png"),
+]
+
+
+def export_docs_set(width=1200):
+    docs_dir = os.path.join(OUT, "docs")
+    os.makedirs(docs_dir, exist_ok=True)
+    print("\nGoogle Docs set (static, numbered in article order):")
+    for num, src in DOCS_ORDER:
+        img = Image.open(os.path.join(OUT, src))
+        img = img.resize((width, int(img.height * width / img.width)), Image.LANCZOS)
+        name = f"fig-{num}-{src}"
+        path = os.path.join(docs_dir, name)
+        img.save(path, optimize=True)
+        print(f"  {name:<40} {os.path.getsize(path)/1024:>6.0f} KB")
 
 
 if __name__ == "__main__":

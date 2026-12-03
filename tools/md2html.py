@@ -14,6 +14,26 @@ import html
 import re
 import sys
 
+# Google Docs cannot fetch a local file and cannot animate a GIF, so each
+# figure becomes a labelled placeholder naming the exact static file to drop
+# in. Order matches assets/figures/docs/ (see video/make_gifs.py).
+DOCS_FIGURE = {
+    "speed-vs-relevance.png": "fig-01-speed-vs-relevance.png",
+    "bm25-failure.gif": "fig-02-bm25-failure.png",
+    "bm25-vs-vector.png": "fig-03-bm25-vs-vector.png",
+    "identifier-query.png": "fig-04-identifier-query.png",
+    "bm25-explained.gif": "fig-05-bm25-blind-spot.png",
+    "embedding-space.gif": "fig-06-embedding-space.png",
+    "pipeline-build.gif": "fig-07-pipeline.png",
+    "pipeline-flow.gif": "fig-08-pipeline.png",
+    "rrf-worked-example.gif": "fig-09-rrf-worked-example.png",
+    "results-reveal.gif": "fig-10-results.png",
+    "by-query-type.gif": "fig-11-by-query-type.png",
+    "significance.png": "fig-12-significance.png",
+    "reranking.png": "fig-13-reranking.png",
+    "decision-guide.png": "fig-14-decision-guide.png",
+}
+
 
 def inline(text):
     """Inline spans. Code first, so its contents are not re-processed."""
@@ -59,7 +79,11 @@ def convert(md):
         m = re.match(r"^!\[([^\]]*)\]\(([^)]+)\)\s*$", line)
         if m:
             alt, src = m.group(1), m.group(2)
-            out.append("<p><b>[ FIGURE: " + html.escape(src) + " ]</b><br><i>"
+            base = src.rsplit("/", 1)[-1]
+            target = DOCS_FIGURE.get(base)
+            label = (f"[ FIGURE — insert assets/figures/docs/{target} ]"
+                     if target else f"[ FIGURE: {base} ]")
+            out.append("<p><b>" + html.escape(label) + "</b><br><i>"
                        + html.escape(alt) + "</i></p>")
             i += 1
             continue
