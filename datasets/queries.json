@@ -1,0 +1,321 @@
+{
+  "$comment": "Graded relevance judgements for the hybrid-search evaluation. Grades: 3 = exactly what the user wanted, 2 = strong alternative, 1 = marginally relevant, absent = not relevant (0). Single annotator; see the article's Limitations section.",
+  "gradeScale": { "3": "ideal", "2": "relevant", "1": "marginal", "0": "not relevant" },
+  "queries": [
+    {
+      "id": "q01",
+      "query": "AX-2200",
+      "type": "exact-identifier",
+      "notes": "Bare SKU. Lexical retrieval should win outright.",
+      "relevance": { "doc-051": 3 }
+    },
+    {
+      "id": "q02",
+      "query": "Relay AX-5400 mesh",
+      "type": "exact-identifier",
+      "notes": "Brand plus model plus product class.",
+      "relevance": { "doc-052": 3, "doc-051": 1 }
+    },
+    {
+      "id": "q03",
+      "query": "LF14-2200",
+      "type": "exact-identifier",
+      "notes": "SKU with a near-duplicate refurbished variant LF14-2200R.",
+      "relevance": { "doc-001": 3, "doc-007": 2 }
+    },
+    {
+      "id": "q04",
+      "query": "Tactile 87 hot swap",
+      "type": "exact-identifier",
+      "notes": "Model family shared by two products, disambiguated by one term.",
+      "relevance": { "doc-027": 3, "doc-022": 2 }
+    },
+    {
+      "id": "q05",
+      "query": "Clarity 34 ultrawide",
+      "type": "exact-identifier",
+      "notes": "Exact product name.",
+      "relevance": { "doc-014": 3 }
+    },
+    {
+      "id": "q06",
+      "query": "PBT doubleshot keycaps",
+      "type": "exact-identifier",
+      "notes": "Material jargon that is also the product title.",
+      "relevance": { "doc-028": 3 }
+    },
+    {
+      "id": "q07",
+      "query": "Hush 700",
+      "type": "exact-identifier",
+      "notes": "Model name shared by two genuinely different products.",
+      "relevance": { "doc-036": 3, "doc-042": 3 }
+    },
+    {
+      "id": "q08",
+      "query": "USB 3.2 Gen 2x2 portable SSD",
+      "type": "exact-identifier",
+      "notes": "Interface spec string that only appears verbatim in one document.",
+      "relevance": { "doc-046": 3, "doc-050": 1, "doc-045": 1 }
+    },
+    {
+      "id": "q09",
+      "query": "affordable laptop for programming",
+      "type": "semantic",
+      "notes": "Neither 'affordable' nor 'programming' appears in the best answers.",
+      "relevance": { "doc-007": 3, "doc-005": 3, "doc-008": 2, "doc-001": 2, "doc-011": 1 }
+    },
+    {
+      "id": "q10",
+      "query": "machine for running docker and vs code",
+      "type": "semantic",
+      "notes": "Tool names stand in for a memory and CPU requirement.",
+      "relevance": { "doc-001": 3, "doc-002": 3, "doc-008": 2, "doc-010": 2, "doc-007": 2 }
+    },
+    {
+      "id": "q11",
+      "query": "something to stop my neck hurting at my desk",
+      "type": "semantic",
+      "notes": "Symptom described in lay terms; no product says 'neck'.",
+      "relevance": { "doc-063": 3, "doc-018": 3, "doc-019": 2, "doc-070": 2, "doc-065": 2, "doc-067": 1 }
+    },
+    {
+      "id": "q12",
+      "query": "keep my video calls from sounding echoey",
+      "type": "semantic",
+      "notes": "Describes an acoustic problem rather than a product category.",
+      "relevance": { "doc-039": 3, "doc-041": 2, "doc-038": 2, "doc-044": 2, "doc-043": 1 }
+    },
+    {
+      "id": "q13",
+      "query": "gear for working from a coffee shop",
+      "type": "semantic",
+      "notes": "Broad intent spanning several categories.",
+      "relevance": { "doc-053": 3, "doc-015": 2, "doc-061": 2, "doc-058": 2, "doc-036": 2, "doc-003": 2, "doc-033": 1, "doc-029": 1 }
+    },
+    {
+      "id": "q14",
+      "query": "my wrist hurts after a full day of typing",
+      "type": "semantic",
+      "notes": "First-person symptom; relevant docs discuss forearms and RSI.",
+      "relevance": { "doc-025": 3, "doc-030": 3, "doc-032": 2, "doc-069": 1, "doc-026": 1 }
+    },
+    {
+      "id": "q15",
+      "query": "back pain from sitting all day",
+      "type": "semantic",
+      "notes": "Chair and desk intent expressed as a complaint.",
+      "relevance": { "doc-065": 3, "doc-066": 2, "doc-068": 2, "doc-067": 1, "doc-071": 1 }
+    },
+    {
+      "id": "q16",
+      "query": "fit more code on screen at once",
+      "type": "semantic",
+      "notes": "Outcome, not a product attribute.",
+      "relevance": { "doc-014": 3, "doc-021": 2, "doc-013": 2, "doc-018": 1, "doc-016": 1 }
+    },
+    {
+      "id": "q17",
+      "query": "quiet keyboard for an open plan office",
+      "type": "semantic",
+      "notes": "Constraint that rules out most of the keyboard category.",
+      "relevance": { "doc-024": 3, "doc-026": 2, "doc-022": 1 }
+    },
+    {
+      "id": "q18",
+      "query": "block out office noise",
+      "type": "semantic",
+      "notes": "Audio intent with no category word.",
+      "relevance": { "doc-036": 3, "doc-040": 2, "doc-037": 2, "doc-042": 1 }
+    },
+    {
+      "id": "q19",
+      "query": "back up my files at home",
+      "type": "semantic",
+      "notes": "Task framing; 'backup' appears in one document only.",
+      "relevance": { "doc-047": 3, "doc-049": 2, "doc-046": 2, "doc-045": 1 }
+    },
+    {
+      "id": "q20",
+      "query": "laptop that lasts a full day unplugged",
+      "type": "semantic",
+      "notes": "Battery life described without the word 'battery life'.",
+      "relevance": { "doc-009": 3, "doc-003": 3, "doc-011": 2, "doc-058": 1 }
+    },
+    {
+      "id": "q21",
+      "query": "colour accurate screen for editing photos",
+      "type": "semantic",
+      "notes": "Partly lexical, partly semantic.",
+      "relevance": { "doc-016": 3, "doc-004": 2, "doc-013": 2 }
+    },
+    {
+      "id": "q22",
+      "query": "one cable to connect everything to my laptop",
+      "type": "semantic",
+      "notes": "Docking intent phrased as an outcome.",
+      "relevance": { "doc-060": 3, "doc-061": 2, "doc-015": 2, "doc-056": 1 }
+    },
+    {
+      "id": "q23",
+      "query": "improve wifi in a large house",
+      "type": "semantic",
+      "notes": "Coverage problem; mesh is the answer, single router is not.",
+      "relevance": { "doc-052": 3, "doc-055": 2, "doc-051": 1 }
+    },
+    {
+      "id": "q24",
+      "query": "a laptop I can repair and upgrade myself",
+      "type": "semantic",
+      "notes": "Single clear winner with strong lexical overlap too.",
+      "relevance": { "doc-008": 3, "doc-050": 1 }
+    },
+    {
+      "id": "q25",
+      "query": "mechancal keybord",
+      "type": "typo",
+      "notes": "Two misspellings in a two-word query.",
+      "relevance": { "doc-022": 3, "doc-023": 3, "doc-024": 3, "doc-027": 3, "doc-026": 1 }
+    },
+    {
+      "id": "q26",
+      "query": "noice cancelling headphons",
+      "type": "typo",
+      "notes": "Misspelled category plus a correctly spelled modifier.",
+      "relevance": { "doc-036": 3, "doc-040": 2, "doc-037": 1 }
+    },
+    {
+      "id": "q27",
+      "query": "ergonomik mouse",
+      "type": "typo",
+      "notes": "Misspelled modifier, correct head noun.",
+      "relevance": { "doc-030": 3, "doc-032": 2, "doc-031": 1 }
+    },
+    {
+      "id": "q28",
+      "query": "standing dsk",
+      "type": "typo",
+      "notes": "Dropped vowel in a short word.",
+      "relevance": { "doc-066": 3, "doc-071": 2, "doc-070": 1 }
+    },
+    {
+      "id": "q29",
+      "query": "thunderbolt dok",
+      "type": "typo",
+      "notes": "Correct technical term, misspelled category.",
+      "relevance": { "doc-060": 3, "doc-061": 1 }
+    },
+    {
+      "id": "q30",
+      "query": "portabel ssd",
+      "type": "typo",
+      "notes": "Misspelled modifier plus an initialism.",
+      "relevance": { "doc-046": 3, "doc-049": 2, "doc-050": 1 }
+    },
+    {
+      "id": "q31",
+      "query": "wifi 6 router",
+      "type": "jargon-spec",
+      "notes": "Standard name that appears verbatim in two documents.",
+      "relevance": { "doc-051": 3, "doc-052": 2 }
+    },
+    {
+      "id": "q32",
+      "query": "gan charger 100w",
+      "type": "jargon-spec",
+      "notes": "Acronym plus a wattage figure.",
+      "relevance": { "doc-057": 3, "doc-064": 1, "doc-059": 1 }
+    },
+    {
+      "id": "q33",
+      "query": "brown switches tactile bump",
+      "type": "jargon-spec",
+      "notes": "Enthusiast vocabulary; 'tactile' is also a brand name here, which is a deliberate trap.",
+      "relevance": { "doc-022": 3, "doc-027": 2 }
+    },
+    {
+      "id": "q34",
+      "query": "pcie gen4 nvme 2tb",
+      "type": "jargon-spec",
+      "notes": "Dense spec string.",
+      "relevance": { "doc-045": 3, "doc-050": 1 }
+    },
+    {
+      "id": "q35",
+      "query": "2.5 gigabit ethernet switch",
+      "type": "jargon-spec",
+      "notes": "Spelled-out form of a spec the document writes as '2.5G'.",
+      "relevance": { "doc-054": 3, "doc-056": 1 }
+    },
+    {
+      "id": "q36",
+      "query": "240hz monitor",
+      "type": "jargon-spec",
+      "notes": "Refresh rate appears in two documents, only one is a monitor.",
+      "relevance": { "doc-017": 3, "doc-006": 1 }
+    },
+    {
+      "id": "q37",
+      "query": "mouse",
+      "type": "ambiguous",
+      "notes": "Bare category term; any mouse is defensible, the default pick should rank first.",
+      "relevance": { "doc-031": 3, "doc-030": 2, "doc-033": 2, "doc-035": 2, "doc-032": 2 }
+    },
+    {
+      "id": "q38",
+      "query": "stand",
+      "type": "ambiguous",
+      "notes": "One word that matches several unrelated product types.",
+      "relevance": { "doc-063": 3, "doc-070": 2, "doc-019": 1, "doc-018": 1, "doc-043": 1 }
+    },
+    {
+      "id": "q39",
+      "query": "travel",
+      "type": "ambiguous",
+      "notes": "Modifier with no head noun; spans five categories.",
+      "relevance": { "doc-053": 3, "doc-029": 2, "doc-033": 2, "doc-061": 2, "doc-015": 2, "doc-058": 2, "doc-003": 1 }
+    },
+    {
+      "id": "q40",
+      "query": "budget setup",
+      "type": "ambiguous",
+      "notes": "Price intent with no category at all.",
+      "relevance": { "doc-020": 3, "doc-068": 3, "doc-011": 2, "doc-005": 2, "doc-023": 1 }
+    },
+    {
+      "id": "q41",
+      "query": "arm",
+      "type": "ambiguous",
+      "notes": "Monitor arm, boom arm and the ARM instruction set all match. A genuine polysemy trap.",
+      "relevance": { "doc-018": 3, "doc-019": 3, "doc-043": 2, "doc-009": 2 }
+    },
+    {
+      "id": "q42",
+      "query": "ultrawide monitor under 40000",
+      "type": "filtered",
+      "notes": "Natural-language price constraint that should become a range filter.",
+      "relevance": { "doc-014": 3 }
+    },
+    {
+      "id": "q43",
+      "query": "wireless keyboard and mouse for travel",
+      "type": "mixed",
+      "notes": "Two product categories and a usage constraint in one query.",
+      "relevance": { "doc-029": 3, "doc-033": 3, "doc-026": 2, "doc-031": 2 }
+    },
+    {
+      "id": "q44",
+      "query": "gaming laptop with a good gpu",
+      "type": "mixed",
+      "notes": "Category plus a vague quality judgement.",
+      "relevance": { "doc-006": 3, "doc-012": 3 }
+    },
+    {
+      "id": "q45",
+      "query": "usb c cable that supports 240w",
+      "type": "mixed",
+      "notes": "Spec figure inside a conversational sentence.",
+      "relevance": { "doc-059": 3 }
+    }
+  ]
+}

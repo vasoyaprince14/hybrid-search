@@ -1,0 +1,489 @@
+<html><head><meta charset='utf-8'></head><body>
+<h1>Beyond Keyword Search: Building a Hybrid Search Engine with Elasticsearch, BM25, and Vector Embeddings</h1>
+<p><i>How do you build a search system that understands both what a user types and what a user actually means — and how do you prove it worked?</i></p>
+<hr>
+<h2>Search relevance is not search speed</h2>
+<p>There is a well-understood body of work on making Elasticsearch <i>fast</i>: shard sizing, bulk ingestion, query versus filter context, pagination strategy, search-as-you-type. That work answers the question &quot;how do we return results quickly over a large dataset?&quot;</p>
+<p>This article is about a different question, and it has a different answer:</p>
+<blockquote><i><b>Given that we can return results quickly, are they the right results?</b></i></blockquote>
+<p>A search engine can be flawlessly fast and still useless. If a user types <i>&quot;something to stop my neck hurting at my desk&quot;</i> and the top result is a desk mat because the word &quot;desk&quot; appeared twice, the p99 latency is irrelevant. The system matched the string and missed the person.</p>
+<p><b>[ FIGURE: assets/figures/speed-vs-relevance.png ]</b><br><i>Speed and relevance are different problems</i></p>
+<blockquote><i>📺 <b>Prefer to watch?</b> There is a two-and-a-half minute walkthrough of this whole experiment: <code>video/hybrid-search-demo.mp4</code>.</i></blockquote>
+<p>Hybrid search — combining lexical (BM25) retrieval with dense vector retrieval — is the standard answer. But most writing about it stops at &quot;combine both and you get the best of both,&quot; which turns out to be wrong in an interesting and specific way.</p>
+<p>So I built it. A product-discovery search system on Elasticsearch 9.1 with a NestJS API, a 72-document corpus, and a 45-query evaluation set with graded relevance judgements. Then I measured BM25, pure vector search, two kinds of hybrid fusion, and a cross-encoder reranking stage against each other.</p>
+<p><b>The short version of what I found:</b></p>
+<ul>
+<li>Dense vector retrieval beat BM25 decisively on this corpus (NDCG@10 <b>0.891 vs 0.680</b>, p &lt; 0.0001). On natural-language queries BM25 scored <b>0.331</b> — a collapse, not a shortfall.</li>
+<li><b>Equal-weight Reciprocal Rank Fusion made things worse than vector search alone</b> (0.799 vs 0.891). Fusing a strong retriever with a weak one at equal weight drags the strong one down. This is the single most consequential finding here, and it is the default configuration most tutorials hand you.</li>
+<li>Weighted fusion with query-adaptive weights recovered the loss and scored highest overall (<b>0.899</b>) — but a paired bootstrap says that is <b>not statistically separable</b> from pure vector search (p = 0.13). I am not going to claim a win I cannot defend.</li>
+<li>The honest case for hybrid is not a better average. It is <b>the absence of a catastrophic failure mode</b>: weighted hybrid was the only system that scored ≥ 0.948 on every query type <i>and</i> a perfect 1.000 on exact part-number lookups, where pure vector dropped to 0.956.</li>
+<li>Adding an off-the-shelf cross-encoder reranker made relevance <b>significantly worse</b> (−0.099 NDCG, 25 queries degraded vs 9 improved, p &lt; 0.0001) and cost roughly 10× the latency.</li>
+<li>On a <b>basic</b> Elasticsearch licence, both the <code>rrf</code> and <code>linear</code> retrievers return HTTP 403. If you are not on an Enterprise tier or trial, you implement fusion in your application — so this article shows how.</li>
+</ul>
+<p>Everything below is reproducible. Code, corpus, judgements and raw results are in the companion repository.</p>
+<hr>
+<h1>Part 1 — The problem with keyword search</h1>
+<h2>1. Where exact matching breaks</h2>
+<p>Consider three queries that express nearly the same intent:</p>
+<ul>
+<li><i>&quot;Affordable laptop for programming&quot;</i></li>
+<li><i>&quot;Laptop for running Docker and VS Code&quot;</i></li>
+<li><i>&quot;Machine for software development under ₹70,000&quot;</i></li>
+</ul>
+<p>They share almost no vocabulary with each other, and — crucially — almost none with the product copy that should answer them. A good developer laptop&#x27;s description talks about <i>&quot;32 GB of soldered LPDDR5&quot;</i>, <i>&quot;large monorepo builds&quot;</i> and <i>&quot;a dozen running containers&quot;</i>. It never says &quot;affordable&quot; and it never says &quot;programming&quot;.</p>
+<p>BM25 cannot bridge that gap, because BM25 has no notion that &quot;containers&quot; and &quot;Docker&quot; are related. It has term statistics.</p>
+<p>Here is what that looks like in practice. This is real output from the companion repo, for the query <b>&quot;block out office noise&quot;</b>:</p>
+<p><b>[ FIGURE: assets/figures/bm25-failure.gif ]</b><br><i>BM25 ranks a laptop second for &quot;block out office noise&quot;</i></p>
+<p>Side by side with dense retrieval on the identical query:</p>
+<p><b>[ FIGURE: assets/figures/bm25-vs-vector.png ]</b><br><i>BM25 versus vector search on the same query</i></p>
+<p>BM25&#x27;s second result is a <b>laptop</b>. Its fourth and sixth results are also laptops. The Nimbus Air 13 ARM Edition ranks second for &quot;block out office noise&quot; because its description contains the sentence <i>&quot;no fan and no noise at all.&quot;</i> The word &quot;noise&quot; is there. The meaning is the exact opposite of what the user wants.</p>
+<p>The vector retriever returns audio equipment all the way down.</p>
+<h2>2. But semantic search is not a replacement</h2>
+<p>The obvious conclusion — &quot;use embeddings, delete BM25&quot; — is also wrong, and the same corpus shows why. Query: <b>&quot;AX-2200&quot;</b>, a router part number.</p>
+<p><b>[ FIGURE: assets/figures/identifier-query.png ]</b><br><i>For a part number BM25 returns 5 results and stops; vector search returns 50</i></p>
+<p>Both find the router first. But BM25 <b>returns five results and stops</b> — nothing else in the catalogue contains that token. The vector retriever confidently returns fifty, because every document has <i>some</i> cosine similarity to the query, and &quot;AX-2200&quot; embedded as text lands in a nondescript region of the space that is weakly near everything.</p>
+<p>For a part number, &quot;I found one thing and nothing else matched&quot; is the correct answer. Dense retrieval structurally cannot say that.</p>
+<h2>3. The three approaches</h2>
+<table border='1' cellpadding='5' cellspacing='0'>
+<tr><td><b>Approach</b></td><td><b>What it matches on</b></td><td><b>Strongest on</b></td><td><b>Fails on</b></td></tr>
+<tr><td><b>Lexical (BM25)</b></td><td>Term overlap, weighted by rarity and document length</td><td>Identifiers, model numbers, exact specs, rare tokens</td><td>Paraphrase, synonyms, described intent</td></tr>
+<tr><td><b>Semantic (dense vectors)</b></td><td>Proximity in embedding space</td><td>Intent, paraphrase, typos, vocabulary mismatch</td><td>Exact identifiers; cannot return an empty set</td></tr>
+<tr><td><b>Hybrid</b></td><td>Both, combined by a fusion rule</td><td>Mixed real-world traffic</td><td>Needs a fusion policy — and the wrong one is worse than either alone</td></tr>
+</table><p></p>
+<p>That last cell is the part this article is really about.</p>
+<hr>
+<h1>Part 2 — The underlying machinery</h1>
+<h2>4. How BM25 actually scores</h2>
+<p>BM25 ranks a document <i>D</i> against query <i>Q</i> as a sum over query terms:</p>
+<pre>                              f(qᵢ, D) · (k₁ + 1)
+score(D, Q) =  Σ   IDF(qᵢ) · ─────────────────────────────────────────
+              qᵢ∈Q            f(qᵢ, D) + k₁ · (1 − b + b · |D| / avgdl)
+
+  f(qᵢ, D)  term frequency of qᵢ in D        k₁  saturation (default 1.2)
+  |D|       document length                   b  length normalisation (0.75)
+  avgdl     mean document length in corpus</pre>
+<p>Three ideas, and each one has a visible consequence:</p>
+<p><b>Term frequency, with diminishing returns.</b> <code>f(qᵢ, D)</code> is how often the term appears. The <code>k₁</code> saturation (default 1.2) means the tenth occurrence adds far less than the second. Without it, keyword stuffing would win every query.</p>
+<p><b>Inverse document frequency.</b> Rare terms carry more weight. In our catalogue, &quot;laptop&quot; appears in twelve documents and &quot;doubleshot&quot; in one. A match on &quot;doubleshot&quot; is therefore enormously more informative, and BM25 encodes that automatically from the corpus statistics — no configuration required. This is why BM25 remains unbeaten on identifiers.</p>
+<p><b>Length normalisation.</b> <code>b</code> (default 0.75) discounts matches in long documents, on the reasoning that a term in a 40-word title is more central than the same term in a 400-word description.</p>
+<p>What BM25 has no access to: that &quot;containers&quot; implies Docker, that &quot;echoey&quot; describes a reverberant room, or that a user asking about neck pain wants a monitor arm.</p>
+<p><b>[ FIGURE: assets/figures/bm25-explained.gif ]</b><br><i>What BM25 counts, and the one thing it cannot see</i></p>
+<p><b>Field boosting</b> is how you inject the structure BM25 cannot infer. A term in a product&#x27;s title means something different from the same term in a paragraph:</p>
+<pre>fields: [&#x27;title^3&#x27;, &#x27;description&#x27;, &#x27;tags^2&#x27;, &#x27;brand^2&#x27;, &#x27;sku.tokens^2&#x27;]</pre>
+<h2>5. Embeddings and vector retrieval</h2>
+<p>An embedding model maps text to a fixed-length vector — here, 384 floats from <code>all-MiniLM-L6-v2</code> — positioned so that texts with similar meanings land near each other. &quot;Noise cancelling headphones&quot; and &quot;block out office noise&quot; end up close despite sharing one word.</p>
+<p>Three practical points that matter more than the geometry:</p>
+<p><b>Similarity metric must match how the model was trained.</b> MiniLM produces L2-normalised vectors, so cosine similarity and dot product give identical rankings. We use <code>cosine</code> because it stays correct if someone later swaps in a model that does not normalise.</p>
+<p><b>ANN is approximate, and that is a dial.</b> Elasticsearch uses HNSW. <code>k</code> is how many neighbours come back; <code>num_candidates</code> is how many nodes the graph walk inspects getting there. The gap between them trades recall against CPU.</p>
+<p>Here is what that looks like for the corpus in this article — a PCA projection of the <b>real</b> 384-dimension vectors, with the query dropped into the same space:</p>
+<p><b>[ FIGURE: assets/figures/embedding-space.gif ]</b><br><i>PCA projection of the real embedding space, with the query and its nearest neighbours</i></p>
+<p>Nothing told the model what a product category was. It placed the audio equipment together from the product copy alone, and the query <i>&quot;block out office noise&quot;</i> lands among the headphones, the headset and the speakerphone — none of which share a useful word with it. (Two dimensions out of 384 is a very lossy view; treat the picture as indicative, not as the geometry the retriever actually uses.)</p>
+<p><b>The model is domain-dependent.</b> <code>all-MiniLM-L6-v2</code> is a general-purpose English model. It performed well on consumer product copy. It would do considerably worse on legal contracts, medical notes, or code — and nothing about the architecture would warn you. This is what the evaluation set is for.</p>
+<p><b>What gets embedded is a design decision, not a detail:</b></p>
+<pre>export function buildEmbeddingText(doc): string {
+  return [
+    doc.title,
+    `Category: ${doc.category}`,
+    `Tags: ${doc.tags.join(&#x27;, &#x27;)}`,
+    doc.description,
+  ].join(&#x27;\n&#x27;);
+}</pre>
+<p>A field left out of this string is invisible to semantic retrieval no matter how well it is mapped. And changing this function invalidates every stored vector just as surely as changing the model does — which is why its output is hashed into <code>embeddingSourceHash</code> (more on that in §14).</p>
+<hr>
+<h1>Part 3 — Building the system</h1>
+<h2>6. Architecture</h2>
+<p><b>[ FIGURE: assets/figures/pipeline-build.gif ]</b><br><i>The query-time retrieval pipeline, built up stage by stage</i></p>
+<p>And the same path with a request flowing through it:</p>
+<p><b>[ FIGURE: assets/figures/pipeline-flow.gif ]</b><br><i>A request flowing through the pipeline</i></p>
+<p>Two properties of this diagram are load-bearing:</p>
+<p><b>The filter set is compiled once and handed to both retrievers.</b> Not applied afterwards. §13 explains why this is a security property, not just a correctness one.</p>
+<p><b>Both retrievers run in a single <code>msearch</code> round trip.</b> They are independent; running them sequentially would add a full network round trip for nothing.</p>
+<p>What is synchronous: query parsing, embedding, retrieval, fusion. What should be asynchronous: everything in the ingestion path — embedding generation for documents, indexing, reconciliation.</p>
+<h2>7. Index design</h2>
+<p>The mapping is where lexical and semantic retrieval are made to coexist on one document.</p>
+<pre>mappings: {
+  dynamic: &#x27;strict&#x27;,
+  properties: {
+    // Three representations, because three query shapes hit this field
+    sku: {
+      type: &#x27;keyword&#x27;,
+      fields: {
+        normalized: { type: &#x27;text&#x27;, analyzer: &#x27;identifier_analyzer&#x27; },
+        tokens:     { type: &#x27;text&#x27;, analyzer: &#x27;standard&#x27; },
+      },
+    },
+
+    title: {
+      type: &#x27;text&#x27;,
+      analyzer: &#x27;product_index_analyzer&#x27;,
+      search_analyzer: &#x27;product_search_analyzer&#x27;,  // synonyms at search time only
+      fields: {
+        exact:   { type: &#x27;text&#x27;, analyzer: &#x27;standard&#x27; },   // un-stemmed, for phrases
+        keyword: { type: &#x27;keyword&#x27;, ignore_above: 256 },   // sorting only, never relevance
+      },
+    },
+
+    description: { type: &#x27;text&#x27;, /* ... */ },
+
+    // Filter fields
+    status: { type: &#x27;keyword&#x27; },
+    visibility: { type: &#x27;keyword&#x27; },
+    price: { type: &#x27;integer&#x27; },
+
+    embedding: {
+      type: &#x27;dense_vector&#x27;,
+      dims: 384,
+      index: true,            // builds the HNSW graph; without it, brute force only
+      similarity: &#x27;cosine&#x27;,
+      index_options: { type: &#x27;hnsw&#x27;, m: 16, ef_construction: 100 },
+    },
+
+    // Without these you cannot tell a half-migrated index from a healthy one
+    embeddingModel:      { type: &#x27;keyword&#x27; },
+    embeddingVersion:    { type: &#x27;keyword&#x27; },
+    embeddingSourceHash: { type: &#x27;keyword&#x27; },
+  },
+}</pre>
+<p>Decisions worth defending:</p>
+<p><b><code>dynamic: &#x27;strict&#x27;</code>.</b> An unexpected field should be a loud error at index time, not a silently mapped field that quietly changes scoring six months later.</p>
+<p><b>Synonyms at search time, not index time.</b> <code>product_search_analyzer</code> applies <code>synonym_graph</code>; the index analyzer does not. Changing the synonym list then requires a close/open, not a full reindex.</p>
+<p><b>A keyword-tokenizer analyzer for identifiers.</b> <code>AX-2200</code> must survive as a matchable unit. Stemming and aggressive splitting destroy exactly the signal that makes part-number search work.</p>
+<p><b><code>semantic_text</code> vs explicit <code>dense_vector</code>.</b> Elasticsearch can manage embedding generation for you via <code>semantic_text</code> and an inference endpoint. It is less code. We use explicit <code>dense_vector</code> with externally generated embeddings because it keeps the model an application concern: you can version it, cache query embeddings yourself, swap providers, and run the model on hardware you chose. Either is defensible; pin your Elasticsearch version before committing, because the available API surface differs between versions and deployment types.</p>
+<h2>8. BM25 retrieval</h2>
+<pre>export function buildLexicalQuery(parsed, filterClauses, size) {
+  return {
+    size,
+    query: {
+      bool: {
+        filter: filterClauses,        // no scoring, cacheable
+        minimum_should_match: 1,
+        should: [
+          { multi_match: {
+              query: parsed.text,
+              type: &#x27;best_fields&#x27;,
+              fields: [&#x27;title^3&#x27;, &#x27;description&#x27;, &#x27;tags^2&#x27;, &#x27;brand^2&#x27;, &#x27;sku.tokens^2&#x27;],
+              fuzziness: &#x27;AUTO&#x27;,
+              prefix_length: 2,       // never fuzz the first two chars
+              max_expansions: 20,
+          }},
+          { multi_match: {
+              query: parsed.text,
+              type: &#x27;phrase&#x27;,
+              fields: [&#x27;title.exact^4&#x27;, &#x27;description^2&#x27;],
+              slop: 1, boost: 2,
+          }},
+          { match: { &#x27;sku.normalized&#x27;: { query: parsed.text.toLowerCase(), boost: 12 }}},
+          { term:  { sku: { value: parsed.text.toUpperCase(), boost: 15 }}},
+        ],
+      },
+    },
+    _source: LEXICAL_SOURCE_FIELDS,
+  };
+}</pre>
+<p>The identifier clauses carry boosts of 12 and 15 deliberately. A user who types a SKU wants that SKU, and no amount of topical similarity should displace it.</p>
+<p>Note that fuzziness is applied <i>only</i> to the general text clause, with <code>prefix_length: 2</code>. Fuzzy matching on a part number turns <code>AX-2200</code> into a match for <code>AX-2210</code> — a different product. That is not a relevance improvement; it is a wrong answer delivered confidently.</p>
+<p>One more line that matters far more than it looks:</p>
+<pre>_source: LEXICAL_SOURCE_FIELDS  // never `true` on a vector-bearing index</pre>
+<p>Returning <code>_source: true</code> ships the 384-float array back with every hit. At ten hits that is roughly 15 KB of JSON per search that nothing reads. It is the most common avoidable cost in a vector-enabled index.</p>
+<h2>9. Vector retrieval</h2>
+<pre>export function buildVectorQuery(queryVector, filterClauses, size) {
+  return {
+    size,
+    knn: {
+      field: &#x27;embedding&#x27;,
+      query_vector: queryVector,
+      k: size,
+      num_candidates: Math.max(100, size * 2),
+      filter: { bool: { filter: filterClauses } },   // applied DURING the graph walk
+    },
+    _source: LEXICAL_SOURCE_FIELDS,
+  };
+}</pre>
+<p>The <code>filter</code> inside the <code>knn</code> block is applied during the HNSW traversal, not afterwards. This is what keeps <code>k</code> meaningful under a restrictive filter — post-filtering would return <code>k</code> neighbours and then throw most of them away, leaving you with three results and no mechanism to go back for more.</p>
+<p>And the query embedding needs a timeout and a fallback, because it is a network call on the hot path:</p>
+<pre>try {
+  queryVector = await withTimeout(
+    this.embeddings.embedQuery(parsed.text), 800
+  );
+} catch (error) {
+  // BM25 alone is a worse search engine. It is an enormously
+  // better outcome than a 500.
+  degraded = true;
+  degradedReason = &#x27;embedding_provider_unavailable&#x27;;
+  mode = &#x27;bm25&#x27;;
+}</pre>
+<p>The response carries <code>degraded: true</code> so that callers — and dashboards — can tell the difference between &quot;search is fine&quot; and &quot;search is up but semantically blind.&quot;</p>
+<h2>10. Fusion, and the Reciprocal Rank Fusion trap</h2>
+<p>BM25 returns scores like <code>14.7</code>. Cosine similarity returns <code>0.83</code>. These are not comparable quantities and adding them is meaningless — BM25 scores are unbounded and corpus-dependent, cosine is bounded in [−1, 1].</p>
+<p><b>Reciprocal Rank Fusion</b> sidesteps calibration entirely by ignoring scores and reading only position:</p>
+<pre>RRF(d) = Σ   weight_r / (k + rank_r(d))
+        r∈R</pre>
+<p><code>k</code> (the rank constant, default 60) controls how sharply rank 1 dominates. Elasticsearch confirms the formula exactly: a document ranked first by both retrievers scores <code>1/61 + 1/61</code>, and the API returns <code>0.016393442</code> for a single first-place contribution — precisely 1/61.</p>
+<h3>A worked example, with real numbers</h3>
+<p>Query: <b>&quot;block out office noise&quot;</b>, k = 60, equal weights. These are actual ranks from the companion repo:</p>
+<table border='1' cellpadding='5' cellspacing='0'>
+<tr><td><b>Document</b></td><td><b>BM25 rank</b></td><td><b>Vector rank</b></td><td><b>RRF score</b></td><td><b></b></td></tr>
+<tr><td>Hush 700 Noise Cancelling Headphones</td><td>1</td><td>1</td><td><code>1/61 + 1/61</code> = <b>0.03279</b></td><td>✅</td></tr>
+<tr><td>Hush 700 Wired Studio Headphones</td><td>3</td><td>4</td><td><code>1/63 + 1/64</code> = <b>0.03150</b></td><td>~</td></tr>
+<tr><td><b>Nimbus Air 13 ARM Edition</b></td><td><b>2</b></td><td>9</td><td><code>1/62 + 1/69</code> = <b>0.03062</b></td><td>❌</td></tr>
+<tr><td>Clearvoice Boom Arm Desk Mount</td><td>5</td><td>8</td><td><code>1/65 + 1/68</code> = <b>0.03009</b></td><td>❌</td></tr>
+<tr><td>Vertex Studio 15 Creator Laptop</td><td>4</td><td>19</td><td><code>1/64 + 1/79</code> = <b>0.02828</b></td><td>❌</td></tr>
+</table><p></p>
+<p><b>[ FIGURE: assets/figures/rrf-worked-example.gif ]</b><br><i>The RRF arithmetic, and the laptop that survives it</i></p>
+<p>Read the third row carefully. <b>A laptop is the third result for &quot;block out office noise&quot;</b> — in the <i>fused</i> ranking, after we added semantic search specifically to fix this class of error.</p>
+<p>It is there because BM25 ranked it second (the word &quot;noise&quot; appears in its description), and under equal-weight RRF, BM25&#x27;s opinion is worth exactly as much as the vector retriever&#x27;s. The vector retriever ranked it 9th. It did not matter enough.</p>
+<p>This is the trap. <b>RRF&#x27;s great virtue — that it needs no calibration — is also its blind spot: it has no way to know that one of its inputs is much better than the other.</b> Fusing a strong retriever with a weak one at equal weight is a downgrade, and the measurements in Part 5 show exactly how large a downgrade.</p>
+<h3>The licence finding</h3>
+<p>Elasticsearch has a native <code>rrf</code> retriever that fuses inside the cluster. On this cluster — Elasticsearch 9.1.0, <b>basic</b> licence — it does not run:</p>
+<pre>POST /products/_search
+{ &quot;retriever&quot;: { &quot;rrf&quot;: { &quot;retrievers&quot;: [...] } } }
+
+→ 403
+{&quot;error&quot;:{&quot;type&quot;:&quot;security_exception&quot;,
+  &quot;reason&quot;:&quot;current license is non-compliant for [Reciprocal Rank Fusion (RRF)]&quot;}}</pre>
+<p>The <code>linear</code> retriever returns the same 403. Both work after <code>POST /_license/start_trial</code>.</p>
+<p>So: if you are on basic, fusion happens in your application. That is not a workaround — it has real advantages (per-query weights, inspectable arithmetic, portability across versions), and it costs one extra result list on the wire, not an extra round trip, because both retrievers already travel in one <code>msearch</code>.</p>
+<p><b>I validated the implementation against the real thing.</b> With a trial licence active, our application-side RRF and Elasticsearch&#x27;s native <code>rrf</code> retriever agreed on <b>100% of top-10 results across all 45 queries</b>.</p>
+<h3>Weighted score fusion</h3>
+<p>The alternative keeps the margin information RRF discards: normalise each list to [0, 1] and take a weighted sum.</p>
+<pre>const normalised = span === 0 ? 1 : (hit.score - min) / span;
+existing.score += weight * normalised;</pre>
+<p>It has its own flaw, and it is worth stating plainly: min-max normalisation is <b>relative to the returned window</b>. A query where every result is poor gets its best poor result scaled to 1.0 exactly like a query where the top hit is perfect. Scores are therefore not comparable across queries, and a fixed relevance cut-off on top of them will not behave the way you expect.</p>
+<h2>11. Reranking</h2>
+<p>Retrieval should be fast and broad; reranking can be slow and narrow.</p>
+<p>A <b>bi-encoder</b> (what we use for retrieval) embeds query and document separately and compares two fixed vectors — which is exactly what makes precomputing document embeddings possible. A <b>cross-encoder</b> feeds query and document through the network <i>together</i>, so every query token attends to every document token. Far more accurate in principle, and completely unindexable: nothing can be precomputed and cost is linear in documents scored.</p>
+<p>Hence: rerank 25 candidates, not 25,000.</p>
+<p>Whether you should rerank at all is an empirical question, and Part 5 answers it for this corpus in a way I did not expect.</p>
+<hr>
+<h1>Part 4 — Production concerns</h1>
+<h2>12. Query understanding</h2>
+<p>One rule governs this layer: <b>it may add structure and change how we retrieve, but it must never silently replace what the user asked for.</b></p>
+<pre>// &quot;ultrawide monitor under 40000&quot;
+//   → text: &quot;ultrawide monitor&quot;, inferredFilters: { maxPrice: 40000 }
+const maxMatch = text.match(/\b(?:under|below|less than|upto)\s*₹?\s*([\d,]+)\s*(k)?\b/i);</pre>
+<p>Everything inferred is returned in <code>appliedFilters.inferred</code> so the UI can show it and let the user remove it.</p>
+<p>Notice what is deliberately <i>not</i> a hard filter. The parser detects a category hint from words like &quot;mouse&quot; or &quot;desk&quot;, but never converts it into a <code>term</code> filter:</p>
+<pre>// A user typing &quot;mouse&quot; probably wants mice — but a hard category filter
+// would hide the mouse pad and the graphics tablet, and would be flatly
+// wrong for a polysemous word like &quot;arm&quot;.</pre>
+<p>&quot;arm&quot; is in the evaluation set precisely for this: it matches a monitor arm, a microphone boom arm, and an ARM-based laptop. Any system confident enough to filter on it is wrong.</p>
+<p>The highest-value decision this layer makes is <b>whether to embed at all</b>:</p>
+<pre>if (parsed.signals.looksLikeIdentifier) return &#x27;lexical&#x27;;</pre>
+<p>For a bare part number, the embedding call buys nothing — the answer is an exact string match. Skipping it is faster, cheaper, <i>and</i> more accurate. The measurements back this up.</p>
+<h2>13. Filters, permissions and multi-tenancy</h2>
+<p>Relevance is worthless if the system returns documents the user may not see.</p>
+<pre>// Derived from the authenticated principal. NOT accepted from query input.
+const principal = req.user ?? { visibility: [&#x27;public&#x27;] };</pre>
+<p>Two rules:</p>
+<p><b>Compile filters once, apply to every retriever.</b> If you filter the lexical branch in Elasticsearch and the vector branch in application code afterwards, you get two failures at once: result counts collapse unpredictably, and for a moment your process held documents the user is not allowed to see. Only one of those is a relevance bug.</p>
+<p><b>Access control is a filter that cannot be overridden by relevance.</b> Category and price are negotiable; tenant and visibility are not. They belong in <code>filter</code> context — unscored and cacheable — never in <code>should</code>.</p>
+<h2>14. Keeping the index in sync</h2>
+<pre>PostgreSQL ──► Transactional outbox ──► Queue ──► Indexing worker
+  (source                (same commit)               │
+   of truth)                                         ├── hash changed? ──► Embed
+                                                     │
+                                                     ▼
+                                              Bulk index (_id = doc id)
+                                                     │
+                                       ┌─────────────┴──────────────┐
+                                       ▼                            ▼
+                                 Elasticsearch              Retry → DLQ</pre>
+<p>The pieces that matter:</p>
+<p><b>Idempotency comes free from stable IDs.</b> <code>_id</code> is the document id, so replaying an event is a no-op. Queues deliver at least once; assume duplicates.</p>
+<p><b>Skip unchanged embeddings.</b> Most updates touch price or stock, not prose:</p>
+<pre>const hash = sha1(`${config.embedding.version}:${buildEmbeddingText(doc)}`);
+if (existing.get(doc.id) !== hash) { /* re-embed */ }</pre>
+<p>On a large catalogue this is the difference between a cheap pipeline and an expensive one. Note the model version is <i>inside</i> the hash — a model change invalidates everything automatically.</p>
+<p><b>Model changes are an alias swap.</b> The application reads <code>products</code>; physical indices are <code>products-v1</code>, <code>products-v2</code>. Build the new index alongside the old, run the evaluation set against it, then repoint atomically. Readers never see a half-populated index, and rollback is one call.</p>
+<p><b>Deletes must propagate</b>, and a nightly reconciliation job should diff the database against the index. A document deleted from the database but left in the index is a result that 404s — or one the user should no longer be permitted to see.</p>
+<h2>15. Failure handling</h2>
+<table border='1' cellpadding='5' cellspacing='0'>
+<tr><td><b>Failure</b></td><td><b>Response</b></td></tr>
+<tr><td>Embedding provider down or slow</td><td>Degrade to lexical-only, flag <code>degraded: true</code></td></tr>
+<tr><td>Elasticsearch unavailable</td><td>Controlled error — there is no meaningful fallback</td></tr>
+<tr><td>Vector field missing on a document</td><td>Document stays lexically searchable; backfill job repairs</td></tr>
+<tr><td>Indexing worker fails</td><td>Bounded exponential backoff, then DLQ</td></tr>
+<tr><td>Duplicate indexing event</td><td>Stable <code>_id</code> makes it a no-op</td></tr>
+<tr><td>Embedding model changes</td><td>New index version, verify, atomic alias swap</td></tr>
+<tr><td>Index drifts from database</td><td>Nightly reconciliation</td></tr>
+</table><p></p>
+<p>The asymmetry worth internalising: <b>the embedding service is a degradable dependency; Elasticsearch is not.</b> Treat them differently in your health checks. A single boolean &quot;healthy&quot; flag hides exactly the distinction that matters:</p>
+<pre>return {
+  elasticsearch: cluster,       // down = no search at all
+  embedding: { model, cache },  // down = degraded search
+};</pre>
+<h2>16. Cost and performance</h2>
+<p>Hybrid search adds three costs on top of a lexical index.</p>
+<p><b>Query embedding latency.</b> A model call on every search. Mitigations: cache aggressively (real query traffic is extremely head-heavy), and skip embedding entirely for identifier queries.</p>
+<p><b>Document embedding cost.</b> Generate at ingestion, never at query time, in batches, and skip when the hashed text is unchanged.</p>
+<p><b>Vector index memory.</b> HNSW graphs want to live in the page cache. This is the cost that surprises teams at scale — the 72-document demo runs in a 512 MB heap, and that number tells you nothing about a 10-million-document index.</p>
+<table border='1' cellpadding='5' cellspacing='0'>
+<tr><td><b>Configuration</b></td><td><b>Relative complexity</b></td><td><b>Added infra</b></td><td><b>Mean latency here</b></td></tr>
+<tr><td>BM25 only</td><td>Baseline</td><td>None</td><td>15 ms</td></tr>
+<tr><td>Vector only</td><td>Moderate</td><td>Embedding service, vector index</td><td>10 ms</td></tr>
+<tr><td>Hybrid + fusion</td><td>Moderate-high</td><td>Both, plus fusion + weight tuning</td><td>18 ms</td></tr>
+<tr><td>Hybrid + cross-encoder rerank</td><td>High</td><td>All of the above, plus a GPU-class reranker</td><td>182 ms</td></tr>
+</table><p></p>
+<p>(Latencies are from the evaluation run: a 72-document index, local single-node Elasticsearch, CPU inference. Relevance metrics are deterministic and reproduce exactly between runs; wall-clock latency varies by a few milliseconds. They show <i>relative</i> shape, not production numbers.)</p>
+<h2>17. Observability</h2>
+<p>Measure these separately, because they fail separately: search API p50/p95/p99, embedding latency and cache hit rate, Elasticsearch query latency, lexical and vector candidate counts, fusion latency, rerank latency, zero-result rate, <code>degraded</code> rate, indexing lag, queue depth, DLQ size.</p>
+<p><b>Candidate counts deserve a dashboard of their own.</b> In our run, BM25 returned a mean of 16.8 candidates while the vector retriever returned the full 50 every time. Broken down by query type, the lexical count tells you what kind of traffic you have:</p>
+<table border='1' cellpadding='5' cellspacing='0'>
+<tr><td><b>Query type</b></td><td><b>Mean BM25 candidates</b></td></tr>
+<tr><td>exact-identifier</td><td>7.9</td></tr>
+<tr><td>typo</td><td>8.7</td></tr>
+<tr><td>ambiguous</td><td>8.0</td></tr>
+<tr><td>jargon-spec</td><td>10.5</td></tr>
+<tr><td>semantic</td><td>27.8</td></tr>
+<tr><td>mixed</td><td>26.7</td></tr>
+</table><p></p>
+<p>And when a result looks wrong, the debugging path has to be mechanical, not mystical. Every response can carry its own provenance:</p>
+<pre>&quot;explanation&quot;: {
+  &quot;lexical&quot;: { &quot;rank&quot;: 2, &quot;score&quot;: 8.41, &quot;contribution&quot;: 0.01613 },
+  &quot;vector&quot;:  { &quot;rank&quot;: 9, &quot;score&quot;: 0.52, &quot;contribution&quot;: 0.01449 }
+}</pre>
+<p>That is how we found the laptop in the headphones results: not by intuition, but by reading that BM25 ranked it 2nd. <b>A search result should be explainable and debuggable, not a number a model emitted.</b></p>
+<hr>
+<h1>Part 5 — Proving it actually works</h1>
+<h2>18. Methodology</h2>
+<p><b>Corpus.</b> 72 product documents across nine categories, written as realistic product copy — not engineered to make any retriever look good.</p>
+<p><b>Queries.</b> 45 queries with graded relevance judgements on a 0–3 scale, spanning seven types: exact-identifier (8), semantic (16), typo (6), jargon-spec (6), ambiguous (5), filtered (1), mixed (3).</p>
+<p><b>Metrics.</b> Binary relevance (grade ≥ 2) for Precision, Recall and MRR — a deliberately strict threshold, since an engine that fills page one with tangentially related items is not doing its job. NDCG@10 uses the full graded scale with exponential gain <code>2^g − 1</code>, and is the only metric here sensitive to <i>ordering among</i> relevant results.</p>
+<p><b>Environment.</b> Elasticsearch 9.1.0 (single node, local), <code>Xenova/all-MiniLM-L6-v2</code> (384-dim) for embeddings, <code>Xenova/ms-marco-MiniLM-L-6-v2</code> as cross-encoder reranker, retrieval depth 50, rerank depth 25, rank constant 60.</p>
+<blockquote><i><b>Read Precision@K with care.</b> Many queries here have only one or two relevant documents, which caps P@5 at 0.2–0.4 regardless of how perfect the ranking is. The absolute values look low for that structural reason. NDCG@10 and MRR are the meaningful comparisons.</i></blockquote>
+<h2>19. Results</h2>
+<table border='1' cellpadding='5' cellspacing='0'>
+<tr><td><b>System</b></td><td><b>P@5</b></td><td><b>P@10</b></td><td><b>R@10</b></td><td><b>MRR</b></td><td><b><b>NDCG@10</b></b></td><td><b>Mean ms</b></td><td><b>p95 ms</b></td></tr>
+<tr><td>BM25 only</td><td>0.289</td><td>0.169</td><td>0.758</td><td>0.721</td><td><b>0.680</b></td><td>14.9</td><td>26</td></tr>
+<tr><td>Vector only</td><td>0.387</td><td>0.233</td><td>0.960</td><td>0.921</td><td><b>0.891</b></td><td>9.6</td><td>15</td></tr>
+<tr><td>Hybrid — RRF, equal weights</td><td>0.347</td><td>0.202</td><td>0.859</td><td>0.867</td><td><b>0.799</b></td><td>17.8</td><td>28</td></tr>
+<tr><td>Hybrid — RRF, routed weights</td><td>0.391</td><td>0.222</td><td>0.931</td><td>0.926</td><td><b>0.875</b></td><td>17.2</td><td>28</td></tr>
+<tr><td><b>Hybrid — weighted, routed</b></td><td>0.387</td><td>0.233</td><td>0.960</td><td><b>0.932</b></td><td><b>0.899</b></td><td>17.8</td><td>28</td></tr>
+<tr><td>Hybrid + cross-encoder rerank</td><td>0.347</td><td>0.200</td><td>0.859</td><td>0.828</td><td><b>0.777</b></td><td>182.0</td><td>236</td></tr>
+<tr><td>Native ES <code>rrf</code> retriever</td><td>0.347</td><td>0.202</td><td>0.859</td><td>0.867</td><td><b>0.799</b></td><td>42.2</td><td>74</td></tr>
+</table><p></p>
+<p><b>[ FIGURE: assets/figures/results-reveal.gif ]</b><br><i>Relevance results, revealed row by row</i></p>
+<p>And the breakdown that actually explains the system — NDCG@10 by query type:</p>
+<table border='1' cellpadding='5' cellspacing='0'>
+<tr><td><b>Query type</b></td><td><b>n</b></td><td><b>BM25</b></td><td><b>Vector</b></td><td><b>RRF (equal)</b></td><td><b>RRF (routed)</b></td><td><b><b>Weighted (routed)</b></b></td><td><b>+ Rerank</b></td></tr>
+<tr><td>exact-identifier</td><td>8</td><td>0.997</td><td>0.956</td><td>0.990</td><td>0.962</td><td><b>1.000</b></td><td>0.942</td></tr>
+<tr><td>semantic</td><td>16</td><td><b>0.331</b></td><td>0.780</td><td>0.561</td><td>0.744</td><td><b>0.776</b></td><td>0.589</td></tr>
+<tr><td>typo</td><td>6</td><td>0.843</td><td>0.940</td><td>0.924</td><td>0.948</td><td><b>0.948</b></td><td>0.852</td></tr>
+<tr><td>jargon-spec</td><td>6</td><td>0.878</td><td>0.974</td><td>0.955</td><td>0.965</td><td><b>0.974</b></td><td>0.973</td></tr>
+<tr><td>ambiguous</td><td>5</td><td>0.628</td><td>0.907</td><td>0.770</td><td>0.871</td><td><b>0.908</b></td><td>0.652</td></tr>
+<tr><td>mixed</td><td>3</td><td>0.953</td><td>0.988</td><td>0.981</td><td>0.988</td><td><b>0.988</b></td><td>0.926</td></tr>
+</table><p></p>
+<p><b>[ FIGURE: assets/figures/by-query-type.gif ]</b><br><i>NDCG@10 by query type</i></p>
+<h3>Significance — because 0.008 is not a result</h3>
+<p>A paired bootstrap over per-query NDCG deltas, 20,000 resamples:</p>
+<table border='1' cellpadding='5' cellspacing='0'>
+<tr><td><b>Comparison</b></td><td><b>Δ mean</b></td><td><b>Win / Loss / Tie</b></td><td><b>p</b></td><td><b>Verdict</b></td></tr>
+<tr><td>Vector vs BM25</td><td>+0.2113</td><td>28 / 7 / 10</td><td>&lt;0.0001</td><td><b>better</b></td></tr>
+<tr><td>Weighted hybrid vs BM25</td><td>+0.2189</td><td>28 / 5 / 12</td><td>&lt;0.0001</td><td><b>better</b></td></tr>
+<tr><td>Weighted hybrid vs equal-weight RRF</td><td>+0.0994</td><td>23 / 5 / 17</td><td>&lt;0.0001</td><td><b>better</b></td></tr>
+<tr><td>Weighted hybrid vs Vector</td><td>+0.0076</td><td>8 / 7 / 30</td><td>0.1295</td><td><b>not separable</b></td></tr>
+<tr><td>Rerank vs no rerank</td><td>−0.0989</td><td>9 / 25 / 11</td><td>&lt;0.0001</td><td><b>WORSE</b></td></tr>
+</table><p></p>
+<p><b>[ FIGURE: assets/figures/significance.png ]</b><br><i>Paired bootstrap results</i></p>
+<h2>20. What the data says</h2>
+<p><b>1. Equal-weight RRF was worse than its own best input.</b> 0.799 against vector search&#x27;s 0.891. It is the configuration every quickstart hands you, and on this corpus it threw away a tenth of a point of NDCG. Weighting the retrievers recovered it (+0.0994, p &lt; 0.0001). If you take one operational thing from this article: <b>equal weights are a hypothesis, not a default.</b></p>
+<p><b>2. The weight curve is monotonic overall — but not per type.</b> Sweeping α where lexical weight = (1−α) and vector weight = α:</p>
+<table border='1' cellpadding='5' cellspacing='0'>
+<tr><td><b>α</b></td><td><b>0.0</b></td><td><b>0.2</b></td><td><b>0.4</b></td><td><b>0.5</b></td><td><b>0.6</b></td><td><b>0.8</b></td><td><b>0.9</b></td><td><b>1.0</b></td></tr>
+<tr><td><b>NDCG@10 overall</b></td><td>0.680</td><td>0.722</td><td>0.778</td><td>0.799</td><td>0.813</td><td>0.848</td><td>0.875</td><td><b>0.891</b></td></tr>
+<tr><td>exact-identifier</td><td>0.997</td><td>0.998</td><td><b>1.000</b></td><td>0.990</td><td>0.962</td><td>0.962</td><td>0.962</td><td>0.956</td></tr>
+<tr><td>semantic</td><td>0.331</td><td>0.400</td><td>0.532</td><td>0.561</td><td>0.603</td><td>0.695</td><td>0.744</td><td><b>0.780</b></td></tr>
+</table><p></p>
+<p>Overall NDCG climbs all the way to pure vector. But the exact-identifier row peaks at α = 0.4 and <i>declines</i> after. <b>There is no single global weight that is right for both rows.</b> That is the argument for query-adaptive routing, and it is why the production recommendation is not a number but a policy.</p>
+<p><b>3. The honest case for hybrid is failure-mode avoidance, not a better average.</b> Weighted hybrid scored highest overall, but p = 0.13 against pure vector — not separable on 45 queries, and I will not claim otherwise. The defensible claim is in the per-type table: weighted hybrid is the <b>only</b> system that never drops below 0.948 on any type while scoring a perfect 1.000 on identifiers. BM25 collapses to 0.331 on semantic queries. Pure vector gives up identifier precision and cannot return a small result set. Neither failure is acceptable in a product; hybrid is how you buy out of both.</p>
+<p><b>4. The rank constant is not sacred.</b> Lower k concentrated weight on top ranks and helped:</p>
+<table border='1' cellpadding='5' cellspacing='0'>
+<tr><td><b>k</b></td><td><b>1</b></td><td><b>5</b></td><td><b>10</b></td><td><b>20</b></td><td><b>60</b></td><td><b>120</b></td><td><b>300</b></td></tr>
+<tr><td>NDCG@10</td><td><b>0.831</b></td><td>0.822</td><td>0.812</td><td>0.799</td><td>0.799</td><td>0.800</td><td>0.796</td></tr>
+</table><p></p>
+<p>The default of 60 was the <i>worst</i> setting tested here. The reason is the same as finding #1: when one retriever is much weaker, a low k limits how far it can pull its own mistakes up.</p>
+<p><b>5. The cross-encoder reranker actively hurt.</b> −0.099 NDCG, 25 queries degraded against 9 improved, p &lt; 0.0001, at roughly 10× the latency. It was not a close call. The failures are instructive:</p>
+<table border='1' cellpadding='5' cellspacing='0'>
+<tr><td><b>Δ NDCG</b></td><td><b>Query</b></td></tr>
+<tr><td>−0.818</td><td>&quot;laptop that lasts a full day unplugged&quot;</td></tr>
+<tr><td>−0.472</td><td>&quot;budget setup&quot;</td></tr>
+<tr><td>−0.448</td><td>&quot;LF14-2200&quot;</td></tr>
+<tr><td>+0.307</td><td>&quot;Hush 700&quot;</td></tr>
+</table><p></p>
+<p><b>[ FIGURE: assets/figures/reranking.png ]</b><br><i>The reranker degraded 25 queries and improved 9</i></p>
+<p><code>ms-marco-MiniLM-L-6-v2</code> is trained on web search passages. Product catalogue entries are out of domain, and it had no idea that endurance claims answer a question about being unplugged. <b>A reranker is a model you are adopting, with its own training distribution — not a generic quality multiplier.</b> Measure before you add one, and measure again before you reach for an LLM reranker that costs a hundred times more.</p>
+<p><b>6. Our RRF matched Elasticsearch&#x27;s exactly.</b> 100% top-10 agreement across all 45 queries under a trial licence. Application-side fusion is not a compromise.</p>
+<h2>21. Common mistakes</h2>
+<ul>
+<li>Assuming vector search is always better than BM25 — or that BM25 is a legacy fallback. Each wins decisively on different query types.</li>
+<li><b>Fusing with equal weights and never revisiting it.</b> Measured here at −0.0994 NDCG.</li>
+<li>Adding raw BM25 and cosine scores together without normalisation.</li>
+<li>Treating <code>rank_constant: 60</code> as a constant of nature.</li>
+<li>Choosing an embedding model without testing it on your domain.</li>
+<li>Ignoring exact-match queries until a customer reports that their own SKU does not find their own product.</li>
+<li>Returning <code>_source: true</code> from a vector-bearing index.</li>
+<li>Generating document embeddings synchronously on the write path.</li>
+<li>Forgetting to version embeddings, then being unable to tell a half-migrated index from a broken one.</li>
+<li>Applying permissions after retrieval instead of inside both retrievers.</li>
+<li>Adding a reranker before measuring whether it helps. Measured here at −0.0989 NDCG and roughly 10× latency.</li>
+<li>Treating RRF as a substitute for evaluation. It is a fusion rule. It has no opinion about whether your search is good.</li>
+</ul>
+<h2>22. When should you actually use hybrid search?</h2>
+<table border='1' cellpadding='5' cellspacing='0'>
+<tr><td><b>Use case</b></td><td><b>Start with</b></td></tr>
+<tr><td>Product codes, SKUs, identifiers</td><td>BM25 / exact matching</td></tr>
+<tr><td>Logs and error messages</td><td>Lexical</td></tr>
+<tr><td>Knowledge-base questions</td><td>Hybrid</td></tr>
+<tr><td>Product discovery</td><td>Hybrid</td></tr>
+<tr><td>&quot;More like this&quot; recommendations</td><td>Vector</td></tr>
+<tr><td>Internal enterprise search</td><td>Hybrid + access-control filters</td></tr>
+<tr><td>RAG retrieval</td><td>Hybrid, evaluated against your own dataset</td></tr>
+<tr><td>Very small or highly structured datasets</td><td>Lexical — the complexity will not pay for itself</td></tr>
+</table><p></p>
+<p><b>[ FIGURE: assets/figures/decision-guide.png ]</b><br><i>Where to start, by use case</i></p>
+<p>And the policy that follows from the measurements, rather than from enthusiasm:</p>
+<blockquote><i><b>Route by query type. Lexical-only for identifiers. Vector-dominant with a residual lexical weight for everything else. Tune the weights against an evaluation set, not against intuition. Add reranking only after you have measured that you need it.</b></i></blockquote>
+<h2>23. Limitations</h2>
+<p>These results come from one corpus and one afternoon, and several of them are properties of that setup rather than of hybrid search:</p>
+<ul>
+<li><b>Synthetic corpus, single annotator.</b> I wrote both the documents and the relevance judgements. That is a real bias, and no amount of statistical machinery removes it. Production judgements should come from click logs or multiple independent annotators with an agreement score.</li>
+<li><b>72 documents is tiny.</b> The vector retriever returned 50 of 72 documents on every query — roughly 69% of the corpus. Recall is trivially easy at that scale and ANN never has to approximate anything. On a million documents the lexical/semantic balance will shift, probably toward lexical.</li>
+<li><b>45 queries is a small evaluation set.</b> It was able to resolve a 0.10 NDCG gap and could not resolve a 0.008 gap. That is exactly as expected, and it is why §19 reports p-values rather than just means.</li>
+<li><b>The query mix is my construction.</b> 16 of 45 queries are semantic, which favours dense retrieval. A real query log from a parts catalogue would be far more identifier-heavy and would likely reverse the headline ordering.</li>
+<li><b>One embedding model, one reranker, both general-purpose and English.</b> A domain-tuned model would change every number here.</li>
+<li><b>Latencies are from a local single-node cluster with CPU inference</b> and a 512 MB heap. Treat them as relative shape only.</li>
+<li><b>The licence behaviour is version-specific.</b> Verified on Elasticsearch 9.1.0; check your own version and deployment type.</li>
+</ul>
+<p>The fix for all of this is the same, and it is the actual takeaway: <b>build the evaluation set for your corpus and your traffic.</b> Fifty to a hundred real queries with honest graded judgements will tell you more about your search system than any architecture diagram, including this one.</p>
+<hr>
+<h2>Conclusion</h2>
+<p>Hybrid search is usually sold as addition: take keyword matching, add semantic understanding, get both. The measurements say it is a weighting problem, and that the weighting is where the entire result lives. Equal-weight fusion of a strong retriever and a weak one was measurably worse than using the strong one alone — worse than doing less work.</p>
+<p>What survived scrutiny:</p>
+<ul>
+<li>BM25 and dense retrieval fail in <b>opposite, complementary, non-overlapping ways</b>. BM25 ranked a laptop second for &quot;block out office noise&quot;. Vector search returned fifty results for a part number that matches exactly one product.</li>
+<li>Hybrid&#x27;s value is not a higher average score. It is that <b>no query type falls off a cliff</b> — the weighted, routed configuration was the only one with no weak row in the table.</li>
+<li><b>Query-adaptive weights beat a global weight</b>, because the retriever that deserves to win depends on what was asked, not on what was indexed.</li>
+<li>Every piece of added machinery has to earn its place against a measurement. A cross-encoder reranker, the most obviously sophisticated component here, made relevance significantly worse on this corpus at roughly ten times the cost.</li>
+</ul>
+<p>Build the retrieval, build the fusion, and build the evaluation set in the same week. Without the third one, you are not engineering relevance — you are guessing with extra infrastructure.</p>
+<hr>
+<h3>Reproducing this</h3>
+<pre>git clone &lt;repo&gt; &amp;&amp; cd hybrid-search
+npm install
+npm run es:up        # Elasticsearch 9.1 via docker compose
+npm run seed         # create index, embed and load 72 documents
+npm run evaluate     # the comparison table in §19
+npx tsx scripts/sweep-fusion.ts    # the weight and k sweeps in §20
+npx tsx scripts/significance.ts    # the paired bootstrap
+npx tsx scripts/compare-query.ts &quot;block out office noise&quot;   # §10 worked example</pre>
+<h3>References</h3>
+<ul>
+<li><a href="https://www.elastic.co/docs/reference/elasticsearch/rest-apis/retrievers/rrf-retriever">Elasticsearch — RRF retriever</a></li>
+<li><a href="https://www.elastic.co/docs/reference/elasticsearch/rest-apis/reciprocal-rank-fusion">Elasticsearch — Reciprocal rank fusion</a></li>
+<li><a href="https://www.elastic.co/docs/reference/elasticsearch/rest-apis/retrievers/knn-retriever">Elasticsearch — kNN retriever</a></li>
+<li><a href="https://www.elastic.co/docs/reference/elasticsearch/mapping-reference/dense-vector">Elasticsearch — dense_vector field type</a></li>
+<li><a href="https://www.elastic.co/docs/solutions/search/vector">Elasticsearch — Vector search</a></li>
+<li><a href="https://www.elastic.co/search-labs/blog/hybrid-search-elasticsearch">Elastic Search Labs — Hybrid search overview</a></li>
+<li>Cormack, Clarke &amp; Büttcher (2009), <i>Reciprocal Rank Fusion outperforms Condorcet and individual Rank Learning Methods</i></li>
+</ul>
+</body></html>

@@ -1,0 +1,36 @@
+%% Document ingestion, embedding generation and index maintenance.
+flowchart TD
+    PG[(PostgreSQL<br/>source of truth)] --> OUTBOX[Transactional outbox<br/>written in the same commit]
+    OUTBOX --> RELAY[Relay / CDC]
+    RELAY --> Q[[Message queue]]
+
+    Q --> W[Indexing worker]
+
+    W --> HASH{Embedded text<br/>hash changed?}
+    HASH -->|no — price, stock, flags| BULK
+    HASH -->|yes — title or description| EMBED[Embedding service<br/>batched, not latency bound]
+    EMBED --> BULK[Bulk index<br/>_id = document id → idempotent]
+
+    BULK --> IDX[(Elasticsearch<br/>products-v1)]
+    BULK -->|partial failures| RETRY{Retryable?}
+    RETRY -->|yes| BACKOFF[Bounded exponential backoff] --> Q
+    RETRY -->|no| DLQ[[Dead letter queue<br/>alerted, replayable]]
+
+    DEL[Delete / unpublish event] --> Q
+
+    subgraph REINDEX[Model change — staged rollout]
+        direction LR
+        V2[Build products-v2<br/>new embedding model] --> VERIFY[Run evaluation set<br/>against v2]
+        VERIFY --> SWAP[Atomic alias swap<br/>products → v2]
+        SWAP --> ROLLBACK[(One-call rollback<br/>v1 still intact)]
+    end
+
+    IDX -.-> V2
+
+    RECON[Reconciliation job<br/>nightly: DB ↔ index diff] --> IDX
+    RECON --> Q
+
+    classDef danger fill:#ffeef0,stroke:#d1434a,stroke-width:1px;
+    classDef store fill:#eef6ff,stroke:#3b7dd8,stroke-width:1px;
+    class DLQ danger;
+    class PG,IDX store;

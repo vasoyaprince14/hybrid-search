@@ -1,0 +1,203 @@
+{
+  "generatedAt": "2026-12-03T07:41:18.723Z",
+  "candidateStats": {
+    "lexicalMean": 16.844444444444445,
+    "vectorMean": 50,
+    "lexicalZero": 0,
+    "lexicalByType": {
+      "exact-identifier": 7.9,
+      "semantic": 27.8,
+      "typo": 8.7,
+      "jargon-spec": 10.5,
+      "ambiguous": 8,
+      "filtered": 15,
+      "mixed": 26.7
+    }
+  },
+  "alphaRows": [
+    {
+      "alpha": 0,
+      "ndcg": 0.6799,
+      "mrr": 0.7206,
+      "byType": {
+        "exact-identifier": 0.9968,
+        "semantic": 0.3306,
+        "typo": 0.8434,
+        "jargon-spec": 0.8784,
+        "ambiguous": 0.628,
+        "filtered": 1,
+        "mixed": 0.9531
+      }
+    },
+    {
+      "alpha": 0.1,
+      "ndcg": 0.7065,
+      "mrr": 0.7524,
+      "byType": {
+        "exact-identifier": 0.9974,
+        "semantic": 0.3596,
+        "typo": 0.8636,
+        "jargon-spec": 0.8996,
+        "ambiguous": 0.724,
+        "filtered": 1,
+        "mixed": 0.9531
+      }
+    },
+    {
+      "alpha": 0.2,
+      "ndcg": 0.7223,
+      "mrr": 0.7932,
+      "byType": {
+        "exact-identifier": 0.9978,
+        "semantic": 0.3995,
+        "typo": 0.8636,
+        "jargon-spec": 0.8996,
+        "ambiguous": 0.7381,
+        "filtered": 1,
+        "mixed": 0.9531
+      }
+    },
+    {
+      "alpha": 0.3,
+      "ndcg": 0.739,
+      "mrr": 0.8194,
+      "byType": {
+        "exact-identifier": 0.9978,
+        "semantic": 0.4236,
+        "typo": 0.9066,
+        "jargon-spec": 0.8996,
+        "ambiguous": 0.7384,
+        "filtered": 1,
+        "mixed": 0.9877
+      }
+    },
+    {
+      "alpha": 0.4,
+      "ndcg": 0.778,
+      "mrr": 0.8656,
+      "byType": {
+        "exact-identifier": 1,
+        "semantic": 0.5325,
+        "typo": 0.9115,
+        "jargon-spec": 0.8996,
+        "ambiguous": 0.7318,
+        "filtered": 1,
+        "mixed": 0.9877
+      }
+    },
+    {
+      "alpha": 0.5,
+      "ndcg": 0.7994,
+      "mrr": 0.8674,
+      "byType": {
+        "exact-identifier": 0.99,
+        "semantic": 0.5612,
+        "typo": 0.9243,
+        "jargon-spec": 0.9552,
+        "ambiguous": 0.7703,
+        "filtered": 1,
+        "mixed": 0.9812
+      }
+    },
+    {
+      "alpha": 0.6,
+      "ndcg": 0.8125,
+      "mrr": 0.8759,
+      "byType": {
+        "exact-identifier": 0.9617,
+        "semantic": 0.6033,
+        "typo": 0.9313,
+        "jargon-spec": 0.9552,
+        "ambiguous": 0.791,
+        "filtered": 1,
+        "mixed": 0.9812
+      }
+    },
+    {
+      "alpha": 0.7,
+      "ndcg": 0.8246,
+      "mrr": 0.8907,
+      "byType": {
+        "exact-identifier": 0.9617,
+        "semantic": 0.6351,
+        "typo": 0.9313,
+        "jargon-spec": 0.9569,
+        "ambiguous": 0.7915,
+        "filtered": 1,
+        "mixed": 0.9877
+      }
+    },
+    {
+      "alpha": 0.8,
+      "ndcg": 0.8478,
+      "mrr": 0.9111,
+      "byType": {
+        "exact-identifier": 0.9617,
+        "semantic": 0.6954,
+        "typo": 0.9306,
+        "jargon-spec": 0.9603,
+        "ambiguous": 0.805,
+        "filtered": 1,
+        "mixed": 0.9877
+      }
+    },
+    {
+      "alpha": 0.9,
+      "ndcg": 0.8755,
+      "mrr": 0.9259,
+      "byType": {
+        "exact-identifier": 0.9617,
+        "semantic": 0.744,
+        "typo": 0.9482,
+        "jargon-spec": 0.9653,
+        "ambiguous": 0.871,
+        "filtered": 1,
+        "mixed": 0.9877
+      }
+    },
+    {
+      "alpha": 1,
+      "ndcg": 0.8912,
+      "mrr": 0.9211,
+      "byType": {
+        "exact-identifier": 0.9562,
+        "semantic": 0.7798,
+        "typo": 0.9395,
+        "jargon-spec": 0.9735,
+        "ambiguous": 0.907,
+        "filtered": 1,
+        "mixed": 0.9877
+      }
+    }
+  ],
+  "kRows": [
+    {
+      "rankConstant": 1,
+      "ndcg": 0.8313
+    },
+    {
+      "rankConstant": 5,
+      "ndcg": 0.8222
+    },
+    {
+      "rankConstant": 10,
+      "ndcg": 0.8116
+    },
+    {
+      "rankConstant": 20,
+      "ndcg": 0.7994
+    },
+    {
+      "rankConstant": 60,
+      "ndcg": 0.7994
+    },
+    {
+      "rankConstant": 120,
+      "ndcg": 0.8
+    },
+    {
+      "rankConstant": 300,
+      "ndcg": 0.7963
+    }
+  ]
+}

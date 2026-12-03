@@ -1,0 +1,14 @@
+--- RRF arithmetic, k = 60, equal weights ---
+
+Document                                  BM25 rank   Vec rank   RRF score
+---------------------------------------------------------------------------
+Hush 700 Noise Cancelling Headphones      1           1          0.03279  = 1/(60+1) + 1/(60+1)
+Hush 700 Wired Studio Headphones          3           4          0.03150  = 1/(60+3) + 1/(60+4)
+Nimbus Air 13 ARM Edition                 2           9          0.03062  = 1/(60+2) + 1/(60+9)
+Clearvoice Boom Arm Desk Mount            5           8          0.03009  = 1/(60+5) + 1/(60+8)
+Vertex Studio 15 Creator Laptop           4           19         0.02828  = 1/(60+4) + 1/(60+19)
+Tactile 104 Full-Size Silent Keyboard     11          11         0.02817  = 1/(60+11) + 1/(60+11)
+Vertex Studio 15 Linux Edition            6           24         0.02706  = 1/(60+6) + 1/(60+24)
+Dock Station 14-in-1 Thunderbolt          10          26         0.02591  = 1/(60+10) + 1/(60+26)
+
+Candidates returned: BM25 11, vector 50

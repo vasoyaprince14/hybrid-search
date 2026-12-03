@@ -1,0 +1,39 @@
+%% Query-time retrieval pipeline.
+%% Paste into https://mermaid.live or any Mermaid-aware renderer to export SVG/PNG.
+flowchart TD
+    U([User query]) --> API[NestJS Search API<br/>validation · bounded size · auth]
+    API --> QU[Query understanding<br/>normalise · extract filters · classify intent]
+
+    QU -->|identifier-like| ROUTE{Retrieval<br/>strategy}
+    QU -->|natural language| ROUTE
+
+    ROUTE -->|lexical only| BM25
+    ROUTE -->|hybrid| EMB[Embedding service<br/>cache · 800ms timeout]
+
+    EMB -.->|provider down or slow| DEGRADE[/Degrade to lexical only<br/>degraded = true/]
+    DEGRADE --> BM25
+
+    EMB --> KNN
+
+    subgraph ES[Elasticsearch · one msearch round trip]
+        BM25[BM25 retriever<br/>multi_match · phrase · SKU boost<br/>filters applied in query]
+        KNN[kNN retriever<br/>HNSW · num_candidates 100<br/>same filters applied during walk]
+    end
+
+    FILTERS[[Compiled filter set<br/>visibility · status · category · price]]
+    FILTERS -.-> BM25
+    FILTERS -.-> KNN
+
+    BM25 --> FUSE[Fusion layer<br/>RRF or weighted score<br/>per-query weights]
+    KNN --> FUSE
+
+    FUSE --> RERANK{Rerank?<br/>measure first}
+    RERANK -->|no| PAGE
+    RERANK -->|yes, top 25| CE[Cross-encoder reranker]
+    CE --> PAGE[Paginate · format · attach explanation]
+    PAGE --> OUT([Ranked results])
+
+    classDef degraded fill:#fff4e6,stroke:#d9822b,stroke-width:1px;
+    classDef store fill:#eef6ff,stroke:#3b7dd8,stroke-width:1px;
+    class DEGRADE degraded;
+    class BM25,KNN store;

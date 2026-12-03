@@ -1,0 +1,152 @@
+##### QUERY: affordable laptop for programming
+
+Query: "affordable laptop for programming"
+Normalised: "affordable laptop for programming"   strategy: hybrid
+Inferred filters: {"category":"laptops"}
+Fusion weights: {"lexical":0.1,"vector":0.9}
+Judged query q09 (semantic)
+
+--- Top results, side by side ---
+
+#  BM25                           #  Vector                         #  RRF (equal)                    #  Linear (routed)                
+--------------------------------  --------------------------------  --------------------------------  --------------------------------  
+ 1  Aluminium Laptop Stand Riser   1 *Cedar Book 14 Student Editi…   1 *Lumen Forge 14 Developer La…   1 *Cedar Book 14 Student Editi…  
+ 2 *Lumen Forge 14 Developer La…   2 ~Cedar Book 11 Cloud            2  Vertex Studio 15 Creator La…   2 *Lumen Forge 14 Developer La…  
+ 3  Vertex Studio 15 Creator La…   3 *Lumen Forge 14 Developer La…   3  Aluminium Laptop Stand Riser   3  Vertex Studio 15 Creator La…  
+ 4  Orion Rig 17 Gaming Laptop     4  Vertex Studio 15 Creator La…   4 *Lumen Forge 14 Developer La…   4 ~Cedar Book 11 Cloud           
+ 5 *Atlas Frame 15 Modular Note…   5  Vertex Studio 15 Linux Edit…   5 *Atlas Frame 15 Modular Note…   5  Vertex Studio 15 Linux Edit…  
+ 6  Orion Rig 15 Compact Gaming…   6  Lumen Forge 16 Pro Mobile W…   6  Orion Rig 17 Gaming Laptop     6 *Lumen Forge 14 Developer La…  
+ 7 *Lumen Forge 14 Developer La…   7 *Lumen Forge 14 Developer La…   7  Lumen Forge 16 Pro Mobile W…   7  Lumen Forge 16 Pro Mobile W…  
+ 8  Volt Power Bank 27000mAh 14…   8  Nimbus Air 13 Ultralight       8  Orion Rig 15 Compact Gaming…   8 *Atlas Frame 15 Modular Note…  
+
+  * = relevant (grade >= 2)   ~ = marginal (grade 1)   blank = not relevant
+
+--- RRF arithmetic, k = 60, equal weights ---
+
+Document                                  BM25 rank   Vec rank   RRF score
+---------------------------------------------------------------------------
+Lumen Forge 14 Developer Laptop           2           3          0.03200  = 1/(60+2) + 1/(60+3)
+Vertex Studio 15 Creator Laptop           3           4          0.03150  = 1/(60+3) + 1/(60+4)
+Aluminium Laptop Stand Riser              1           14         0.02991  = 1/(60+1) + 1/(60+14)
+Lumen Forge 14 Developer Laptop (Certif…  7           7          0.02985  = 1/(60+7) + 1/(60+7)
+Atlas Frame 15 Modular Notebook           5           10         0.02967  = 1/(60+5) + 1/(60+10)
+Orion Rig 17 Gaming Laptop                4           12         0.02951  = 1/(60+4) + 1/(60+12)
+Lumen Forge 16 Pro Mobile Workstation     10          6          0.02944  = 1/(60+10) + 1/(60+6)
+Orion Rig 15 Compact Gaming Laptop        6           11         0.02924  = 1/(60+6) + 1/(60+11)
+
+Candidates returned: BM25 27, vector 50
+
+##### QUERY: block out office noise
+
+Query: "block out office noise"
+Normalised: "block out office noise"   strategy: hybrid
+Inferred filters: {}
+Fusion weights: {"lexical":0.1,"vector":0.9}
+Judged query q18 (semantic)
+
+--- Top results, side by side ---
+
+#  BM25                           #  Vector                         #  RRF (equal)                    #  Linear (routed)                
+--------------------------------  --------------------------------  --------------------------------  --------------------------------  
+ 1 *Hush 700 Noise Cancelling H…   1 *Hush 700 Noise Cancelling H…   1 *Hush 700 Noise Cancelling H…   1 *Hush 700 Noise Cancelling H…  
+ 2  Nimbus Air 13 ARM Edition      2  Clearvoice Headset Pro with…   2 ~Hush 700 Wired Studio Headp…   2  Clearvoice Headset Pro with…  
+ 3 ~Hush 700 Wired Studio Headp…   3  Clearvoice Conference Speak…   3  Nimbus Air 13 ARM Edition      3  Clearvoice Conference Speak…  
+ 4  Vertex Studio 15 Creator La…   4 ~Hush 700 Wired Studio Headp…   4  Clearvoice Boom Arm Desk Mo…   4 ~Hush 700 Wired Studio Headp…  
+ 5  Clearvoice Boom Arm Desk Mo…   5 *Hush Buds Pro Wireless Earb…   5  Vertex Studio 15 Creator La…   5 *Hush Buds Pro Wireless Earb…  
+ 6  Vertex Studio 15 Linux Edit…   6  Clearvoice Pop Filter and S…   6  Tactile 104 Full-Size Silen…   6  Clearvoice Pop Filter and S…  
+ 7  Cedar Book 11 Cloud            7 *Hush 300 On-Ear Headphones     7  Vertex Studio 15 Linux Edit…   7 *Hush 300 On-Ear Headphones    
+ 8  Clarity 27 4K IPS Monitor      8  Clearvoice Boom Arm Desk Mo…   8  Dock Station 14-in-1 Thunde…   8  Clearvoice Boom Arm Desk Mo…  
+
+  * = relevant (grade >= 2)   ~ = marginal (grade 1)   blank = not relevant
+
+--- RRF arithmetic, k = 60, equal weights ---
+
+Document                                  BM25 rank   Vec rank   RRF score
+---------------------------------------------------------------------------
+Hush 700 Noise Cancelling Headphones      1           1          0.03279  = 1/(60+1) + 1/(60+1)
+Hush 700 Wired Studio Headphones          3           4          0.03150  = 1/(60+3) + 1/(60+4)
+Nimbus Air 13 ARM Edition                 2           9          0.03062  = 1/(60+2) + 1/(60+9)
+Clearvoice Boom Arm Desk Mount            5           8          0.03009  = 1/(60+5) + 1/(60+8)
+Vertex Studio 15 Creator Laptop           4           19         0.02828  = 1/(60+4) + 1/(60+19)
+Tactile 104 Full-Size Silent Keyboard     11          11         0.02817  = 1/(60+11) + 1/(60+11)
+Vertex Studio 15 Linux Edition            6           24         0.02706  = 1/(60+6) + 1/(60+24)
+Dock Station 14-in-1 Thunderbolt          10          26         0.02591  = 1/(60+10) + 1/(60+26)
+
+Candidates returned: BM25 11, vector 50
+
+##### QUERY: AX-2200
+
+Query: "AX-2200"
+Normalised: "AX-2200"   strategy: lexical
+Inferred filters: {}
+Fusion weights: {"lexical":1,"vector":0}
+Judged query q01 (exact-identifier)
+
+--- Top results, side by side ---
+
+#  BM25                           #  Vector                         #  RRF (equal)                    #  Linear (routed)                
+--------------------------------  --------------------------------  --------------------------------  --------------------------------  
+ 1 *Relay AX-2200 Wi-Fi 6 Router   1 *Relay AX-2200 Wi-Fi 6 Router   1 *Relay AX-2200 Wi-Fi 6 Router   1 *Relay AX-2200 Wi-Fi 6 Router  
+ 2  Relay AX-5400 Mesh System (…   2  Relay AX-5400 Mesh System (…   2  Relay AX-5400 Mesh System (…   2  Relay AX-5400 Mesh System (…  
+ 3  Lumen Forge 14 Developer La…   3  Orion Rig 17 Gaming Laptop     3  Lumen Forge 14 Developer La…   3  Lumen Forge 14 Developer La…  
+ 4  Lumen Forge 14 Developer La…   4  Nimbus Air 13 Ultralight       4  Lumen Forge 14 Developer La…   4  Lumen Forge 14 Developer La…  
+ 5  Vault NVMe 2TB PCIe Gen4 SSD   5  Tactile 87 Hot-Swap Barebon…   5  Orion Rig 17 Gaming Laptop     5  Vault NVMe 2TB PCIe Gen4 SSD  
+                                   6  Lumen Forge 14 Developer La…   6  Nimbus Air 13 Ultralight                                        
+                                   7  Nimbus Air 13 ARM Edition      7  Tactile 87 Hot-Swap Barebon…                                    
+                                   8  Atlas Frame 15 Modular Note…   8  Vault NVMe 2TB PCIe Gen4 SSD                                    
+
+  * = relevant (grade >= 2)   ~ = marginal (grade 1)   blank = not relevant
+
+--- RRF arithmetic, k = 60, equal weights ---
+
+Document                                  BM25 rank   Vec rank   RRF score
+---------------------------------------------------------------------------
+Relay AX-2200 Wi-Fi 6 Router              1           1          0.03279  = 1/(60+1) + 1/(60+1)
+Relay AX-5400 Mesh System (3-Pack)        2           2          0.03226  = 1/(60+2) + 1/(60+2)
+Lumen Forge 14 Developer Laptop           3           6          0.03102  = 1/(60+3) + 1/(60+6)
+Lumen Forge 14 Developer Laptop (Certif…  4           15         0.02896  = 1/(60+4) + 1/(60+15)
+Orion Rig 17 Gaming Laptop                --          3          0.01587  = 1/(60+3)
+Nimbus Air 13 Ultralight                  --          4          0.01563  = 1/(60+4)
+Tactile 87 Hot-Swap Barebones Kit         --          5          0.01538  = 1/(60+5)
+Vault NVMe 2TB PCIe Gen4 SSD              5           --         0.01538  = 1/(60+5)
+
+Candidates returned: BM25 5, vector 50
+
+##### QUERY: something to stop my neck hurting at my desk
+
+Query: "something to stop my neck hurting at my desk"
+Normalised: "something to stop my neck hurting at my desk"   strategy: hybrid
+Inferred filters: {"category":"furniture"}
+Fusion weights: {"lexical":0.1,"vector":0.9}
+Judged query q11 (semantic)
+
+--- Top results, side by side ---
+
+#  BM25                           #  Vector                         #  RRF (equal)                    #  Linear (routed)                
+--------------------------------  --------------------------------  --------------------------------  --------------------------------  
+ 1  Perch Large Desk Mat           1  Perch Large Desk Mat           1  Perch Large Desk Mat           1  Perch Large Desk Mat          
+ 2  Clearvoice Boom Arm Desk Mo…   2  Clearvoice Boom Arm Desk Mo…   2  Clearvoice Boom Arm Desk Mo…   2  Clearvoice Boom Arm Desk Mo…  
+ 3  Volt Desk Power Strip with …   3  Perch Anti-Fatigue Standing…   3  Volt Desk Power Strip with …   3  Perch Under-Desk Cable Mana…  
+ 4  Perch Electric Standing Des…   4 *Aluminium Laptop Stand Riser   4 *Aluminium Laptop Stand Riser   4  Volt Desk Power Strip with …  
+ 5  Perch Under-Desk Cable Mana…   5  Clearvoice Headset Pro with…   5  Perch Under-Desk Cable Mana…   5 *Aluminium Laptop Stand Riser  
+ 6  Clearvoice Pop Filter and S…   6  Perch Under-Desk Cable Mana…   6  Perch Electric Standing Des…   6  Perch Anti-Fatigue Standing…  
+ 7 *Aluminium Laptop Stand Riser   7  Volt Desk Power Strip with …   7  Clearvoice Pop Filter and S…   7  Clearvoice Headset Pro with…  
+ 8  Glide Travel Folding Keyboa…   8 *Pivot Arm Dual Monitor Mount   8 *Perch Monitor Riser Shelf      8  Perch Electric Standing Des…  
+
+  * = relevant (grade >= 2)   ~ = marginal (grade 1)   blank = not relevant
+
+--- RRF arithmetic, k = 60, equal weights ---
+
+Document                                  BM25 rank   Vec rank   RRF score
+---------------------------------------------------------------------------
+Perch Large Desk Mat                      1           1          0.03279  = 1/(60+1) + 1/(60+1)
+Clearvoice Boom Arm Desk Mount            2           2          0.03226  = 1/(60+2) + 1/(60+2)
+Volt Desk Power Strip with USB            3           7          0.03080  = 1/(60+3) + 1/(60+7)
+Aluminium Laptop Stand Riser              7           4          0.03055  = 1/(60+7) + 1/(60+4)
+Perch Under-Desk Cable Management Tray    5           6          0.03054  = 1/(60+5) + 1/(60+6)
+Perch Electric Standing Desk 120cm        4           9          0.03012  = 1/(60+4) + 1/(60+9)
+Clearvoice Pop Filter and Shock Mount K…  6           12         0.02904  = 1/(60+6) + 1/(60+12)
+Perch Monitor Riser Shelf                 17          11         0.02707  = 1/(60+17) + 1/(60+11)
+
+Candidates returned: BM25 24, vector 50
+
