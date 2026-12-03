@@ -18,6 +18,8 @@ A search engine can be flawlessly fast and still useless. If a user types *"some
 
 > 📺 **Prefer to watch?** There is a two-and-a-half minute walkthrough of this whole experiment: `video/hybrid-search-demo.mp4`.
 
+Relevance is rarely treated as a budget line, which is why it quietly becomes one. A search that returns nothing sends the user to a competitor or to a support ticket. A product-discovery page that buries the right item costs a sale nobody logs as lost. And in a RAG system, retrieval quality sets the ceiling on answer quality — a model asked to summarise the wrong three documents will do it fluently and confidently, and no amount of prompt work recovers from it. The retriever is the part of a RAG stack most teams tune last and should tune first.
+
 Hybrid search — combining lexical (BM25) retrieval with dense vector retrieval — is the standard answer. But most writing about it stops at "combine both and you get the best of both," which turns out to be wrong in an interesting and specific way.
 
 So I built it. A product-discovery search system on Elasticsearch 9.1 with a NestJS API, a 72-document corpus, and a 45-query evaluation set with graded relevance judgements. Then I measured BM25, pure vector search, two kinds of hybrid fusion, and a cross-encoder reranking stage against each other.
@@ -678,6 +680,32 @@ These results come from one corpus and one afternoon, and several of them are pr
 - **The licence behaviour is version-specific.** Verified on Elasticsearch 9.1.0; check your own version and deployment type.
 
 The fix for all of this is the same, and it is the actual takeaway: **build the evaluation set for your corpus and your traffic.** Fifty to a hundred real queries with honest graded judgements will tell you more about your search system than any architecture diagram, including this one.
+
+---
+
+## 24. What it costs to build, and when it is worth it
+
+Everything above is an engineering argument. This section is the one a team lead or an engineering manager actually has to make, because hybrid search is not free and the measurements say it is not always justified.
+
+**What it costs.** Three things, in rough order of how much they surprise people:
+
+| Cost | Shape |
+|---|---|
+| Vector index memory | HNSW graphs want to live in the page cache. This is the line item that scales and the one that surprises teams at ten million documents. |
+| Embedding inference | A model call on every search, plus a backfill for the whole corpus. Cacheable, batchable, and skippable for identifier queries — but it is a new production dependency with its own uptime. |
+| Engineering time | The retrieval is a week. The fusion is a day. **The evaluation set is the expensive part**, and it is the part that cannot be skipped. |
+
+**What it buys.** On this corpus, hybrid did not raise the average — the weighted configuration was not statistically separable from pure vector search. What it bought was the removal of a failure mode: BM25 alone collapsed to 0.331 NDCG on natural-language queries, and pure vector gave up exact part-number lookup and could not return a small result set. Both of those are the kind of failure a customer reports rather than tolerates.
+
+So the honest framing for a roadmap conversation is not "hybrid search improves relevance by X%." It is: **which of these two failure modes can the product survive?** If your traffic is part numbers and error codes, BM25 is correct and cheaper. If it is questions in sentences, dense retrieval is correct and cheaper. If it is genuinely both — product discovery, knowledge bases, internal search, RAG over mixed corpora — you are paying for hybrid whether you plan for it or not, and the only question is whether you tune the weights deliberately or ship the default and lose a tenth of a point of NDCG without noticing.
+
+**Three decisions worth making explicitly:**
+
+1. **Build the evaluation set before the retriever.** Fifty to a hundred real queries with honest graded judgements is a few days of work and it is the only thing that tells you whether any of the rest helped. Without it you cannot distinguish a real improvement from a reorganisation.
+2. **Budget for the model being wrong for your domain.** The embedding model and any reranker are third-party models with their own training distributions. Ours cost −0.0989 NDCG and 10× latency before measurement caught it. That is a cheap lesson on a 72-document corpus and an expensive one in production.
+3. **Decide who owns relevance.** Search relevance degrades silently — no alert fires when results get worse. If nobody owns the evaluation set and reruns it on model and index changes, the system regresses and the first signal is a complaint.
+
+**Maintainability, plainly.** Hybrid adds an embedding service, a vector index, a fusion layer with tunable weights, and a reindex path for model changes. That is real operational surface. A team that cannot staff the evaluation loop should ship the single retriever that matches its traffic and revisit later — which is a legitimate outcome of this analysis, not a failure of it.
 
 ---
 

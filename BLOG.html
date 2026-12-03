@@ -9,6 +9,7 @@
 <p>A search engine can be flawlessly fast and still useless. If a user types <i>&quot;something to stop my neck hurting at my desk&quot;</i> and the top result is a desk mat because the word &quot;desk&quot; appeared twice, the p99 latency is irrelevant. The system matched the string and missed the person.</p>
 <p><b>[ FIGURE — insert assets/figures/docs/fig-01-speed-vs-relevance.png ]</b><br><i>Speed and relevance are different problems</i></p>
 <blockquote><i>📺 <b>Prefer to watch?</b> There is a two-and-a-half minute walkthrough of this whole experiment: <code>video/hybrid-search-demo.mp4</code>.</i></blockquote>
+<p>Relevance is rarely treated as a budget line, which is why it quietly becomes one. A search that returns nothing sends the user to a competitor or to a support ticket. A product-discovery page that buries the right item costs a sale nobody logs as lost. And in a RAG system, retrieval quality sets the ceiling on answer quality — a model asked to summarise the wrong three documents will do it fluently and confidently, and no amount of prompt work recovers from it. The retriever is the part of a RAG stack most teams tune last and should tune first.</p>
 <p>Hybrid search — combining lexical (BM25) retrieval with dense vector retrieval — is the standard answer. But most writing about it stops at &quot;combine both and you get the best of both,&quot; which turns out to be wrong in an interesting and specific way.</p>
 <p>So I built it. A product-discovery search system on Elasticsearch 9.1 with a NestJS API, a 72-document corpus, and a 45-query evaluation set with graded relevance judgements. Then I measured BM25, pure vector search, two kinds of hybrid fusion, and a cross-encoder reranking stage against each other.</p>
 <p><b>The short version of what I found:</b></p>
@@ -455,6 +456,25 @@ if (existing.get(doc.id) !== hash) { /* re-embed */ }</pre>
 <li><b>The licence behaviour is version-specific.</b> Verified on Elasticsearch 9.1.0; check your own version and deployment type.</li>
 </ul>
 <p>The fix for all of this is the same, and it is the actual takeaway: <b>build the evaluation set for your corpus and your traffic.</b> Fifty to a hundred real queries with honest graded judgements will tell you more about your search system than any architecture diagram, including this one.</p>
+<hr>
+<h2>24. What it costs to build, and when it is worth it</h2>
+<p>Everything above is an engineering argument. This section is the one a team lead or an engineering manager actually has to make, because hybrid search is not free and the measurements say it is not always justified.</p>
+<p><b>What it costs.</b> Three things, in rough order of how much they surprise people:</p>
+<table border='1' cellpadding='5' cellspacing='0'>
+<tr><td><b>Cost</b></td><td><b>Shape</b></td></tr>
+<tr><td>Vector index memory</td><td>HNSW graphs want to live in the page cache. This is the line item that scales and the one that surprises teams at ten million documents.</td></tr>
+<tr><td>Embedding inference</td><td>A model call on every search, plus a backfill for the whole corpus. Cacheable, batchable, and skippable for identifier queries — but it is a new production dependency with its own uptime.</td></tr>
+<tr><td>Engineering time</td><td>The retrieval is a week. The fusion is a day. <b>The evaluation set is the expensive part</b>, and it is the part that cannot be skipped.</td></tr>
+</table><p></p>
+<p><b>What it buys.</b> On this corpus, hybrid did not raise the average — the weighted configuration was not statistically separable from pure vector search. What it bought was the removal of a failure mode: BM25 alone collapsed to 0.331 NDCG on natural-language queries, and pure vector gave up exact part-number lookup and could not return a small result set. Both of those are the kind of failure a customer reports rather than tolerates.</p>
+<p>So the honest framing for a roadmap conversation is not &quot;hybrid search improves relevance by X%.&quot; It is: <b>which of these two failure modes can the product survive?</b> If your traffic is part numbers and error codes, BM25 is correct and cheaper. If it is questions in sentences, dense retrieval is correct and cheaper. If it is genuinely both — product discovery, knowledge bases, internal search, RAG over mixed corpora — you are paying for hybrid whether you plan for it or not, and the only question is whether you tune the weights deliberately or ship the default and lose a tenth of a point of NDCG without noticing.</p>
+<p><b>Three decisions worth making explicitly:</b></p>
+<ol>
+<li><b>Build the evaluation set before the retriever.</b> Fifty to a hundred real queries with honest graded judgements is a few days of work and it is the only thing that tells you whether any of the rest helped. Without it you cannot distinguish a real improvement from a reorganisation.</li>
+<li><b>Budget for the model being wrong for your domain.</b> The embedding model and any reranker are third-party models with their own training distributions. Ours cost −0.0989 NDCG and 10× latency before measurement caught it. That is a cheap lesson on a 72-document corpus and an expensive one in production.</li>
+<li><b>Decide who owns relevance.</b> Search relevance degrades silently — no alert fires when results get worse. If nobody owns the evaluation set and reruns it on model and index changes, the system regresses and the first signal is a complaint.</li>
+</ol>
+<p><b>Maintainability, plainly.</b> Hybrid adds an embedding service, a vector index, a fusion layer with tunable weights, and a reindex path for model changes. That is real operational surface. A team that cannot staff the evaluation loop should ship the single retriever that matches its traffic and revisit later — which is a legitimate outcome of this analysis, not a failure of it.</p>
 <hr>
 <h2>Conclusion</h2>
 <p>Hybrid search is usually sold as addition: take keyword matching, add semantic understanding, get both. The measurements say it is a weighting problem, and that the weighting is where the entire result lives. Equal-weight fusion of a strong retriever and a weak one was measurably worse than using the strong one alone — worse than doing less work.</p>

@@ -147,7 +147,7 @@ video/                    rendered demo videos + the renderer that makes them
 
 ## The article and the video
 
-- **[BLOG.md](BLOG.md)** — the full write-up (~6,600 words).
+- **[BLOG.md](BLOG.md)** — the full write-up (~7,300 words).
 - **`BLOG.docx`** — for Google Docs, with all 14 figures already embedded. Upload it to Drive, then right-click → **Open with → Google Docs**. (Docs has no File → Import; that is a Sheets feature. A .docx is the route that works.) Rebuild with `bash tools/make-docx.sh`.
 - **`BLOG.html`** — plain HTML export, if you want it for a CMS rather than Docs.
 - **`video/hybrid-search-demo.mp4`** — 2:31, silent with burned-in captions. Built for autoplay-muted blog embed.
