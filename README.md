@@ -151,7 +151,7 @@ video/                    rendered demo videos + the renderer that makes them
 - **`BLOG.docx`** — for Google Docs, with all 14 figures already embedded. Upload it to Drive, then right-click → **Open with → Google Docs**. (Docs has no File → Import; that is a Sheets feature. A .docx is the route that works.) Rebuild with `bash tools/make-docx.sh`.
 - **`BLOG.html`** — plain HTML export, if you want it for a CMS rather than Docs.
 - **`video/hybrid-search-demo.mp4`** — 2:31, silent with burned-in captions. Built for autoplay-muted blog embed.
-- **`video/hybrid-search-demo-narrated.mp4`** — ~6 min, narrated with Piper neural TTS.
+- **Watch it:** https://youtu.be/Kd13zdPqUfo — ~6 min, narrated. (Source file: `video/hybrid-search-demo-narrated.mp4`.)
 - **[VIDEO-SCRIPT.md](VIDEO-SCRIPT.md)** — the voiceover script, if you want a human recording over the silent cut.
 
 Figures and video come from the same scene code (`video/scenes.py`), so they cannot drift apart from each other — or from the experiment. The embedding-space figure is a PCA of the **real** stored vectors, exported by `scripts/export-vectors.ts`.

@@ -8,7 +8,7 @@
 <blockquote><i><b>Given that we can return results quickly, are they the right results?</b></i></blockquote>
 <p>A search engine can be flawlessly fast and still useless. If a user types <i>&quot;something to stop my neck hurting at my desk&quot;</i> and the top result is a desk mat because the word &quot;desk&quot; appeared twice, the p99 latency is irrelevant. The system matched the string and missed the person.</p>
 <p><b>[ FIGURE — insert assets/figures/docs/fig-01-speed-vs-relevance.png ]</b><br><i>Speed and relevance are different problems</i></p>
-<blockquote><i>📺 <b>Prefer to watch?</b> There is a six-minute narrated walkthrough of this whole experiment: <b>[YOUTUBE_LINK]</b>. A silent two-and-a-half minute cut with burned-in captions is in the repo at <code>video/hybrid-search-demo.mp4</code> if you&#x27;d rather embed it inline.</i></blockquote>
+<blockquote><i>📺 <b>Prefer to watch?</b> There is a six-minute narrated walkthrough of this whole experiment: <b>https://youtu.be/Kd13zdPqUfo</b>. A silent two-and-a-half minute cut with burned-in captions is in the repo at <code>video/hybrid-search-demo.mp4</code> if you&#x27;d rather embed it inline.</i></blockquote>
 <p>Relevance is rarely treated as a budget line, which is why it quietly becomes one. A search that returns nothing sends the user to a competitor or to a support ticket. A product-discovery page that buries the right item costs a sale nobody logs as lost. And in a RAG system, retrieval quality sets the ceiling on answer quality — a model asked to summarise the wrong three documents will do it fluently and confidently, and no amount of prompt work recovers from it. The retriever is the part of a RAG stack most teams tune last and should tune first.</p>
 <p>Hybrid search — combining lexical (BM25) retrieval with dense vector retrieval — is the standard answer. But most writing about it stops at &quot;combine both and you get the best of both,&quot; which turns out to be wrong in an interesting and specific way.</p>
 <p>So I built it. A product-discovery search system on Elasticsearch 9.1 with a NestJS API, a 72-document corpus, and a 45-query evaluation set with graded relevance judgements. Then I measured BM25, pure vector search, two kinds of hybrid fusion, and a cross-encoder reranking stage against each other.</p>
@@ -488,7 +488,7 @@ if (existing.get(doc.id) !== hash) { /* re-embed */ }</pre>
 <p>Build the retrieval, build the fusion, and build the evaluation set in the same week. Without the third one, you are not engineering relevance — you are guessing with extra infrastructure.</p>
 <hr>
 <h3>Watch it instead</h3>
-<p>A narrated six-minute walkthrough of the same experiment — the failure cases, the RRF trap, the results and the significance testing: <b>[YOUTUBE_LINK]</b></p>
+<p>A narrated six-minute walkthrough of the same experiment — the failure cases, the RRF trap, the results and the significance testing: <b>https://youtu.be/Kd13zdPqUfo</b></p>
 <h3>Reproducing this</h3>
 <pre>git clone https://github.com/vasoyaprince14/hybrid-search.git &amp;&amp; cd hybrid-search
 npm install
